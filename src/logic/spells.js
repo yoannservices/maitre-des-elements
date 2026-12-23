@@ -119,6 +119,8 @@ export class Caster {
     const i = this.els.indexOf(el); if (i < 0 && this.els.length >= this.maxFuse) { this.on.fail && this.on.fail('max'); return false; }
     this.release(); if (i < 0) this.els.push(el); else this.els.splice(i, 1); return true;
   }
+  /* choix fait à la roue : remplace la sélection */
+  choose(els) { this.release(); this.els = els.filter((e) => this.known.has(e)).slice(0, this.maxFuse); }
   preview() { return this.els.length ? resolve(this.els) : null; }
   trigger() { if (!this.els.length) { this.on.fail && this.on.fail('vide'); return; } this.armed = true; this.t = 0; this.charge = 0; if (this.els.length === 1) this.fire(); }
   /* held : le clic gauche est-il encore enfoncé ? */

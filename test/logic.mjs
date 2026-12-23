@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { ELS, resolve, ALL_SPELLS, DUO, TRIO, Caster, TIER, FOE, MOVES, canon, spellDamage } from '../src/logic/spells.js';
 import { Grid, MAX_FIRE, MAX_CELLS, FLOOD_MAX } from '../src/logic/grid.js';
-import { MONSTERS, BOSSES, PAIR, makeStats, hit, tickStates, affinity } from '../src/logic/combat.js';
+import { MONSTERS, BOSSES, PAIR, makeStats, hit, tickStates, affinity, bestVs } from '../src/logic/combat.js';
 import { readFileSync } from 'node:fs';
 import { PUZZLES, CHESTS, CAMPS, SHRINES, SOURCES, baseHeight, waterLevel, frozen } from '../src/logic/world.js';
 import { MAIN } from '../src/logic/story.js';
@@ -64,6 +64,11 @@ T('boss : paire faible lançable au moment du combat, résistances', () => {
   const D = (key, els, el) => { const m = makeStats(BOSSES[key]); m.el = el; m.armor = 1; return hit(m, els, 10); };
   assert.equal(D('murene', 'TV').dmg, 26); assert(Math.abs(D('murene', 'ETV').dmg - 10 * Math.sqrt(2.6)) < 0.01, 'une triple qui contient la paire : bonus adouci'); assert(D('murene', 'E').dmg < 2); assert(D('murene', 'EV').aff < 0.6);
   assert(D('belier', 'O').heal); assert(!D('salamandre', 'FEG').heal); for (const e of ELS) { assert.equal(D('sansforme', PAIR[e], e).aff, 3.6); assert(D('sansforme', e, e).aff < 0.3); assert.deepEqual(affinity({ def: BOSSES.sansforme, el: e }).res, [e]); }
+});
+T('roue : choix appliqué, meilleur élément proposé contre un boss', () => {
+  const c = new Caster(); c.known = new Set(['F', 'E']); c.maxFuse = 2; c.choose(['F', 'V', 'E']); assert.deepEqual(c.els, ['F', 'E']);
+  const all = new Set(ELS), b = (key, k, el) => bestVs({ def: BOSSES[key], el }, k); assert.equal(b('titan', new Set(['F', 'E'])), 'FE'); assert.equal(b('titan', all), 'EV'); assert.equal(b('reine', new Set(['T'])), 'T'); for (const e of ELS) assert.equal(b('sansforme', all, e), PAIR[e]);
+  const m = (el, L) => { const q = makeStats(BOSSES.sansforme); q.el = el; return hit(q, L, 10).aff; }; assert.equal(m('F', 'E'), 2.5); assert.equal(m('F', 'EO'), 2.5); assert(m('F', 'ETO') > 1.5);
 });
 T('monde : lieux au sec, camps, coffres et énigmes placés', () => {
   assert.equal(PUZZLES.length, 18); assert.equal(CHESTS.length, 24); assert.equal(CAMPS.length, 56); assert.equal(SHRINES.length, 9); assert.equal(SOURCES.length, 6);

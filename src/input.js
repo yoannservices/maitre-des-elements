@@ -1,5 +1,5 @@
 /* Clavier AZERTY (event.code), souris, manette. */
-const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', Digit1: 'F', Digit2: 'E', Digit3: 'T', Digit4: 'V', Digit5: 'O', Digit6: 'G', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyX: 'dodge', KeyF: 'use', KeyM: 'map', KeyR: 'shrine', KeyB: 'book', Enter: 'use2' };
+const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', Digit1: 'F', Digit2: 'E', Digit3: 'T', Digit4: 'V', Digit5: 'O', Digit6: 'G', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyX: 'dodge', KeyF: 'use', KeyM: 'map', KeyR: 'shrine', KeyB: 'book', KeyC: 'wheel', Enter: 'use2' };
 // manette : A sauter, B esquive, X terre… : croix et boutons
 const PAD = { 0: 'jump', 1: 'dodge', 2: 'use', 3: 'map', 4: 'F', 5: 'E', 6: 'aim', 7: 'fire', 8: 'book', 10: 'run', 11: 'lock', 12: 'T', 13: 'V', 14: 'O', 15: 'G' };
 export class Input {

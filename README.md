@@ -2,7 +2,7 @@
 
 Aventure en monde ouvert à la 3e personne, dessin simple aux couleurs unies. Tu es Elian, apprenti veilleur de l'île d'Arven. Six éléments se combinent par deux, par trois ou plus : les sorts changent le décor (feu qui court dans l'herbe, eau gelée, sol creusé, courant dans les flaques) et le décor se répare seul.
 
-- **État :** terminé et publié le 2026-12-23 sur https://yoannservices.github.io/maitre-des-elements/ (dépôt `yoannservices/maitre-des-elements`). Mis à jour le même jour : effets et sons des fusions, dégâts, points faibles des boss, salto.
+- **État :** terminé et publié le 2026-12-23 sur https://yoannservices.github.io/maitre-des-elements/ (dépôt `yoannservices/maitre-des-elements`). Mis à jour le même jour : effets et sons des fusions, dégâts, points faibles des boss, salto, roue des éléments (C), Sans-Forme simplifié.
 - **Histoire complète :** `docs/HISTOIRE.md`. **Plan et décisions :** `docs/PLAN.md`.
 
 ## Lancer
@@ -24,6 +24,7 @@ Serveur commun, depuis `Loisirs\` : `node ville-claude/serveur.js --ouvrir`, pui
 | Esquiver à gauche, à droite, en arrière | A, E, X |
 | Salto d'esquive dans la direction tenue | Espace deux fois (Z, Q, S ou D tenu) |
 | Choisir ou enlever Feu, Eau, Terre, Vent, Foudre, Glace | 1, 2, 3, 4, 5, 6 |
+| Roue des éléments, temps ralenti : viser à la souris, clic pour en ajouter, relâcher pour valider | C gardé |
 | Attaquer (garder : sort continu, ou fusion chargée) | clic gauche |
 | Se défendre avec le dernier élément choisi | clic droit |
 | Déplacement | Maj + élément |
@@ -31,7 +32,7 @@ Serveur commun, depuis `Loisirs\` : `node ville-claude/serveur.js --ouvrir`, pui
 | Parler et agir, carte, grimoire, sanctuaire | F, M, B, R |
 | Pause | Échap ou Tab |
 
-Écart voulu avec les touches communes : A et E esquivent sur le côté, C ne fait rien. Le choix d'éléments n'a pas de limite de temps et reste après le tir ; deux éléments ou plus donnent une fusion. Manette Xbox : table `PAD` de `src/input.js`.
+Écart voulu avec les touches communes : A et E esquivent sur le côté, C ouvre la roue des éléments. Le choix d'éléments n'a pas de limite de temps et reste après le tir ; deux éléments ou plus donnent une fusion. Manette Xbox : table `PAD` de `src/input.js`.
 
 ## Fiche technique
 
@@ -66,12 +67,15 @@ Affichés sous la barre de vie du boss. Une paire compte dès que la fusion cont
 | Salamandre Mère | Eau, Glace | Eau + Glace | Feu (la soigne), Terre |
 | Sans-Forme | change avec sa forme (`COUNTER`) | change avec sa forme (`PAIR`) | sa forme du moment |
 
+Sans-Forme (simplifié le 2026-12-23, Yoann le trouvait trop compliqué) : il change de forme toutes les 16 s, puis 11,5 s en fin de combat (avant : 9 s puis 5 s), et reste sonné 1,6 s à chaque changement. Un seul bon élément suffit (×2,5), même mêlé à d'autres. Pauses entre ses attaques ×1,5, 20 de dégâts de base (26 avant), 3200 PV. La roue cercle d'or le meilleur choix contre tout boss (`bestVs` dans `combat.js`).
+
 ## Tests
 
-- `node test/logic.mjs` : 12 tests (sorts, puissance par nombre d'éléments, choix des éléments, grille, feu, monstres, points faibles des boss, placement du monde).
+- `node test/logic.mjs` : 13 tests (roue, sorts, puissance par nombre d'éléments, choix des éléments, grille, feu, monstres, points faibles des boss, placement du monde).
 - Images/s le 2026-12-23, après le passage au style simple. Radeon R7 M460 : 60 en combat contre 6 loups avec fusions, à pleine résolution, en Bas, Moyen et Haut ; 60 avec la Tornade originelle, résolution à 65 %. Intel UHD 620, en Moyen : 60 en courant dans le village, résolution de 75 à 90 % (avant : 41, résolution à 40 %). Quand le PC chauffe et ralentit, le jeu ralentit aussi.
 - Nouveaux effets, le 2026-12-23, Radeon R7 M460, mode Auto, 1536×730 à 125 % : 59 à 60 avec les fusions à deux et à trois ; 60 avec la fusion à six sur deux passages, résolution de 60 à 85 %. Fusion à trois : 57 en Bas, 60 en Moyen et en Haut. Un premier passage, juste après quatre autres fusions, a donné 29 à 43. Le PC était chargé par d'autres programmes : la version d'avant tombait aussi à 21 au repos.
 - Essayés par script : les 15 fusions à deux, les 20 à trois, deux cataclysmes et la fusion à six sans erreur ; chaque paire forte sur chaque boss (au moins 1,5 fois une paire neutre ; une fusion à trois enlève au plus 60 % environ de la vie d'un boss) ; le salto dans les quatre directions et avec de vraies touches.
+- Roue des éléments : essayée avec de vraies touches et la souris, en marchant. Sans-Forme : combat joué par un robot qui tourne et tire un seul élément, 4 formes vues au lieu de 13 à 20, battu en 43 à 49 s au lieu de 94 à 133, 144 à 150 dégâts reçus au lieu de 648 à 1127.
 - Joués par un robot de test dans Chrome, qui se téléporte et reste invincible : toute l'histoire, les 10 quêtes, les 18 énigmes, les 24 coffres, les 60 sorts, les 14 monstres et les 8 boss.
 - Accès à pied calculé sur le relief : objectifs, quêtes, énigmes, coffres et sanctuaires sont joignables sans pouvoir (pente maximale 1,4), et on ressort de chaque arène. Les bâtiments et rochers ne sont pas dans ce calcul.
 - Vraies touches et souris envoyées à Chrome : marche, saut, sorts, fusions, défense, déplacements, carte, grimoire, pause, capture de la souris.

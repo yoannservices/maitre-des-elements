@@ -28,7 +28,7 @@ export const BOSSES = {
   mammouth: M('Le Mammouth Fêlé', 'glacier', 'mammoth', { hp: 3000, dmg: 24, speed: 7, size: 3, len: 7.5, reach: 5, charge: 1, armor: 1.7, iceArmor: 1, moves: ['charge', 'secousse', 'stalactites'], weak: { F: 1.6, FT: 2.5 }, res: { G: 0.1, E: 0.5 } }),
   belier: M('Le Bélier-Tonnerre', 'plaine', 'bull', { hp: 2800, dmg: 24, speed: 11, size: 3, len: 6, reach: 4, charge: 1, moves: ['charge', 'foudre', 'arcs'], weak: { T: 1.6, ET: 2.5 }, res: { O: -0.3, V: 0.5 } }),
   salamandre: M('La Salamandre Mère', 'volcan', 'stegosaurus', { hp: 3400, dmg: 26, speed: 6, size: 3, len: 9, reach: 5, moves: ['souffle', 'lave', 'bombes'], weak: { E: 1.6, G: 1.3, EG: 4.5 }, res: { F: -0.3, T: 0.5 } }),
-  sansforme: M('Le Sans-Forme', 'oeil', null, { hp: 3600, dmg: 26, speed: 5, size: 3, len: 8, fly: 3, reach: 5, shift: 1, moves: ['orbes', 'vague', 'foudre', 'stalactites', 'bombes', 'bourrasque'] }),
+  sansforme: M('Le Sans-Forme', 'oeil', null, { hp: 3200, dmg: 20, speed: 5, size: 3, len: 8, fly: 3, reach: 5, shift: 1, moves: ['orbes', 'vague', 'foudre', 'stalactites', 'bombes', 'bourrasque'] }),
 };
 // élément opposé : ce qui blesse le mieux le Sans-Forme selon sa forme du moment
 export const COUNTER = { F: 'E', E: 'O', T: 'V', V: 'T', O: 'T', G: 'F' };
@@ -36,18 +36,20 @@ export const COUNTER = { F: 'E', E: 'O', T: 'V', V: 'T', O: 'T', G: 'F' };
 export const PAIR = { F: 'EG', E: 'TV', T: 'EV', V: 'TO', O: 'ET', G: 'FT' };
 /* ce qui blesse et ce qui n'atteint presque pas un monstre en ce moment : listes d'éléments ou de paires */
 export function affinity(m) { const d = m.def; return d.shift ? { weak: [COUNTER[m.el], PAIR[m.el]], res: [m.el] } : { weak: Object.keys(d.weak), res: Object.keys(d.res).filter((e) => d.res[e] < 1) }; }
+/* meilleur choix du moment avec les éléments connus : la paire la plus forte, sinon l'élément seul */
+export function bestVs(m, known) { const d = m.def, ok = (q) => [...q].every((e) => known.has(e)); if (d.shift) return [PAIR[m.el], COUNTER[m.el]].find(ok) || ''; return Object.keys(d.weak).filter(ok).sort((a, b) => b.length - a.length || d.weak[b] - d.weak[a])[0] || ''; }
 
 export function makeStats(def, level = 1) { return { def, hp: def.hp * (1 + 0.12 * (level - 1)), max: def.hp * (1 + 0.12 * (level - 1)), armor: def.armor || 1, st: {}, seen: {}, dead: false }; }
 /* Dégâts d'un sort sur un monstre. Modifie ses états. Renvoie { dmg, react } ; react = réaction avec un état (donne du mana) */
 export function hit(m, els, raw, o = {}) {
   const d = m.def, st = m.st, L = [...els]; let k = 0, react = null, heal = 0;
   for (const e of L) {
-    let w = d.weak[e] ?? d.res[e] ?? 1; if (d.shift) w = m.el === e ? 0.2 : COUNTER[m.el] === e ? 1.8 : 1;
+    let w = d.weak[e] ?? d.res[e] ?? 1; if (d.shift) w = m.el === e ? 0.2 : COUNTER[m.el] === e ? 2.5 : 1;
     if (w < 0) { heal += -w; w = 0; } const s = m.seen[e] || 0; k += w * (1 - 0.5 * clamp(s / 8, 0, 1));
   }
   k /= L.length; const pair = (w) => L.length > 2 ? Math.sqrt(w) : w; // une fusion à trois est déjà très forte (FOE)
   const best = (w) => { if (w > k) { k = w; heal = 0; } };
-  if (d.shift) { if ([...PAIR[m.el]].every((e) => L.includes(e))) best(pair(3.6)); } else for (const q in d.weak) if (q.length > 1 && [...q].every((e) => L.includes(e))) best(pair(d.weak[q]));
+  if (d.shift) { if (L.includes(COUNTER[m.el])) best(pair(2.5)); /* un seul bon élément suffit, quoi qu'on y mêle */ if ([...PAIR[m.el]].every((e) => L.includes(e))) best(pair(3.6)); } else for (const q in d.weak) if (q.length > 1 && [...q].every((e) => L.includes(e))) best(pair(d.weak[q]));
   const aff = heal ? 0 : k; // avant les états : sert à annoncer point faible ou résistance
   for (const e of L) for (const q in m.seen) if (q !== e && !L.includes(q)) m.seen[q] = Math.max(0, m.seen[q] - 0.5);
   if (!o.tick) for (const e of L) m.seen[e] = Math.min(8, (m.seen[e] || 0) + 1);

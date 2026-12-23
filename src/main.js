@@ -61,22 +61,29 @@ G.grid.changed = (c, off) => { paintCell(c, off); G.flora.gDirty = true; }; G.gr
 const find = (sp) => { if (sp.n > 3 && sp.n < 6 || G.seen.has(sp.id)) return; G.seen.add(sp.id); if (sp.n > 1) G.ui.toast('Nouveau sort : ' + sp.name, 4); };
 G.caster = new Caster({
   cast: (sp, o) => { find(sp); for (const e of sp.els === 'FETVOG' || sp.els.length > 1 ? [...sp.els] : [sp.els]) G.xp[e] = (G.xp[e] || 0) + sp.n; G.player.rig.play(sp.mode === 'def' ? 'def' : sp.n > 2 ? 'big' : 'cast'); G.cast.go(sp, o); G.tale.onCast(sp); },
-  hold: (sp, dt) => { G.xp[sp.els] = (G.xp[sp.els] || 0) + dt; G.cast.hold(sp, dt); }, holdStart: (sp) => { find(sp); G.player.rig.play('hold'); }, holdEnd: () => { G.player.rig.act = null; }, fail: (w) => { G.audio.play('empty'); if (w === 'mana') G.ui.flashMana(); else if (w === 'vide') G.ui.toast('Choisis d’abord un élément : touches 1 à 6.', 3); else if (w === 'max') G.ui.toast(`${G.caster.maxFuse} éléments au plus pour l’instant. Rappuie sur une touche pour en enlever un.`, 4); }, move: (el) => G.player.move(el),
+  hold: (sp, dt) => { G.xp[sp.els] = (G.xp[sp.els] || 0) + dt; G.cast.hold(sp, dt); }, holdStart: (sp) => { find(sp); G.player.rig.play('hold'); }, holdEnd: () => { G.player.rig.act = null; }, fail: (w) => { G.audio.play('empty'); if (w === 'mana') G.ui.flashMana(); else if (w === 'vide') G.ui.toast('Choisis d’abord un élément : touches 1 à 6, ou garde C et vise à la souris.', 3); else if (w === 'max') G.ui.toast(`${G.caster.maxFuse} éléments au plus pour l’instant. Rappuie sur une touche pour en enlever un.`, 4); }, move: (el) => G.player.move(el),
 });
 G.ui = new UI(G); G.input.onPause = () => G.pause();
 G.input.onKey = (e) => { const u = G.ui, k = e.code; if (u.name) { if (k === 'Escape' || k === 'Tab' && u.name === 'pause' || k === 'KeyM' && u.name === 'map' || k === 'KeyB' && u.name === 'book') { if (u.name !== 'choice' && u.name !== 'title' && u.name !== 'end') u.back(); return true; } return false; } if (u.lines) { if (['KeyF', 'Enter', 'Space'].includes(k)) { u.next(); return true; } if (k === 'KeyX') { u.endSay(); return true; } } return false; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.pause(); }); addEventListener('pagehide', () => G.save());
 const qual = () => { const n = level().name, h = n === 'Haut', b = n === 'Bas'; Object.assign(G.flora, { near: h ? 70 : b ? 28 : 42, far: h ? 340 : b ? 210 : 290, gR: h ? 30 : b ? 0 : 22, gMax: h ? 1800 : b ? 0 : 900, gDirty: true }); G.terrain.rad = h ? 3 : 2; G.fxq = h ? 1 : b ? 0.45 : 0.75; G.fx.q = G.fxq; }; addEventListener('gamesettings', qual);
 // ---------- jeu, une image ----------
+/* roue des éléments : C gardé, la souris vise, le clic ajoute ou enlève, relâcher valide l'élément visé */
+const wheel = (I, c) => {
+  let w = G.wheel; if (!I.down.wheel) { if (w) { if (w.hi && !w.els.includes(w.hi) && w.els.length < c.maxFuse) w.els.push(w.hi); if (w.els.length) { c.choose(w.els); G.audio.pick(c.els); } G.wheel = null; } return; }
+  if (!w) { c.release(); w = G.wheel = { x: 0, y: 0, els: [], hi: null }; G.audio.play('ui'); } w.x += I.dx; w.y += I.dy; I.dx = I.dy = 0; const r = hypot2(w.x, w.y); if (r > 90) { w.x *= 90 / r; w.y *= 90 / r; }
+  const e = r < 30 ? null : ELS[(Math.round(Math.atan2(w.x, -w.y) / (Math.PI / 3)) + 6) % 6]; w.hi = e && c.known.has(e) ? e : null;
+  if (I.hit.fire && w.hi) { const i = w.els.indexOf(w.hi); if (i >= 0) { w.els.splice(i, 1); w.x = w.y = 0; w.hi = null; } else if (w.els.length < c.maxFuse) w.els.push(w.hi); G.audio.pick(w.els); }
+};
 const act = (dt) => {
   const I = G.input, c = G.caster, p = G.player, h = I.hit, ok = !p.dead && !G.busy; I.poll(dt);
   if (ok) {
-    if (h.map || h.book) { I.stop(); G.ui.fromPause = false; G.ui.open(h.map ? 'map' : 'book'); return; } if (h.shrine) { if (G.mobs.near(30) || G.mobs.boss && !G.mobs.boss.sleep) G.ui.toast('Impossible pendant un combat.'); else G.respawn(); }
-    if (!(p.st.stun > 0 || p.st.frozen > 0)) { for (const e of ELS) if (h[e]) { const done = I.down.run ? c.move(e) : c.press(e); if (done && (I.down.run || c.els.includes(e))) { G.fx.burst(p.tipW || p.eye, e, 8, 3, 0.6); if (!I.down.run) G.audio.pick(c.els); } else if (done) G.audio.play('ui'); else if (!c.known.has(e)) G.audio.play('empty'); } if (h.fire) c.trigger(); if (h.aim) c.defense(); }
+    wheel(I, c); if (h.map || h.book) { I.stop(); G.ui.fromPause = false; G.ui.open(h.map ? 'map' : 'book'); return; } if (h.shrine) { if (G.mobs.near(30) || G.mobs.boss && !G.mobs.boss.sleep) G.ui.toast('Impossible pendant un combat.'); else G.respawn(); }
+    if (!(p.st.stun > 0 || p.st.frozen > 0)) { for (const e of ELS) if (h[e]) { const done = I.down.run ? c.move(e) : c.press(e); if (done && (I.down.run || c.els.includes(e))) { G.fx.burst(p.tipW || p.eye, e, 8, 3, 0.6); if (!I.down.run) G.audio.pick(c.els); } else if (done) G.audio.play('ui'); else if (!c.known.has(e)) G.audio.play('empty'); } if (!G.wheel) { if (h.fire) c.trigger(); if (h.aim) c.defense(); } }
     if (h.lock) { if (p.lockT) p.lockT = null; else { let b = null, bd = 1e9; for (const m of G.mobs.list) { if (m.dead || m.hidden) continue; const d = m.pos.distanceTo(p.pos), a = Math.abs(Math.atan2(Math.sin(Math.atan2(m.pos.x - p.pos.x, m.pos.z - p.pos.z) - p.cy), Math.cos(Math.atan2(m.pos.x - p.pos.x, m.pos.z - p.pos.z) - p.cy))); if (d < 42 && a < 1.2 && d + a * 14 < bd) { bd = d + a * 14; b = m; } } p.lockT = b; } }
     G.prompt = G.places.prompt(p.pos); if (G.prompt && (h.use || h.use2)) { if (!G.prompt.hold) { const f = G.prompt; G.prompt = null; f.fn(); } else G.useOn = G.prompt; } if (G.useOn && G.useOn === G.prompt && I.down.use) { G.useT += dt; if (G.useT > G.useOn.hold) { const f = G.useOn; G.useOn = null; G.useT = 0; f.fn(); } } else { G.useOn = null; G.useT = 0; }
-    c.update(dt, !!I.down.fire);
-  } else { c.release(); G.prompt = null; }
+    c.update(dt, !!I.down.fire && !G.wheel);
+  } else { G.wheel = null; c.release(); G.prompt = null; }
 };
 const amb = (dt) => {
   const p = G.player.pos, fx = G.fx, F = G.grid.fire; if (F.size) { const k = Math.min(0.5, 24 * fx.q / F.size); for (const c of F) { const x = c.i * 2 + 1, z = c.j * 2 + 1; if (R() > k || Math.abs(x - p.x) > 80 || Math.abs(z - p.z) > 80) continue; const X = x + (R() - 0.5) * 2, Z = z + (R() - 0.5) * 2; fx.one(R() < 0.12 ? 'ash' : 'F', X, height(X, Z) + 0.2, Z, 1); } if (R() < dt * 6) { const L = [...F], c = L[(R() * L.length) | 0]; for (const t of G.flora.around(c.i * 2 + 1, c.j * 2 + 1, 2)) if (t.st === 0) G.burnTree(t); } }
@@ -95,7 +102,7 @@ const title = (dt) => { G.titleT = (G.titleT || 0) + dt; const a = 2.5 + Math.si
 let last = performance.now(), slow = 0;
 G.frame = (dt) => {
   renderer.info.reset(); const run = G.playing && !G.ui.name; if (run) G.fx.begin(); else if (!G.playing) { G.fx.begin(); title(dt); G.places.update(dt); }
-  if (run) G.sim(dt); const p = G.player.pos, d2 = run || !G.playing ? dt : 0; cam.updateMatrixWorld(); G.terrain.update(p.x, p.z, d2, 1); G.terrain.relax(d2, (x, z) => hypot2(x - p.x, z - p.z) < 3); G.sky.update(d2, p, cam); G.flora.update(cam, cam.position.x, cam.position.z, d2); G.fx.end(d2, innerHeight); G.audio.update(G); G.ui.update(dt, cam); renderer.render(scene, cam);
+  if (run) G.sim(G.wheel ? dt * 0.2 : dt); const p = G.player.pos, d2 = run || !G.playing ? dt : 0; cam.updateMatrixWorld(); G.terrain.update(p.x, p.z, d2, 1); G.terrain.relax(d2, (x, z) => hypot2(x - p.x, z - p.z) < 3); G.sky.update(d2, p, cam); G.flora.update(cam, cam.position.x, cam.position.z, d2); G.fx.end(d2, innerHeight); G.audio.update(G); G.ui.update(dt, cam); renderer.render(scene, cam);
 };
 const loop = (t) => { requestAnimationFrame(loop); const e = (t - last) / 1000; if (e < 1 / 75) return; last = t; if (G.halt) return; slow += ((e > 1 / 45 ? 1 : -1) * e); slow = clamp(slow, -3, 3); if (slow > 2.5) { G.fx.q = Math.max(0.3, G.fx.q - 0.1); slow = 0; } else if (slow < -2.9 && G.fx.q < G.fxq) { G.fx.q = Math.min(G.fxq, G.fx.q + 0.05); slow = 0; } G.frame(Math.min(0.05, Math.max(0.001, e))); };
 LD?.stage?.('Peinture de l’île…'); await Promise.all([G.player.init(), G.flora.init(), G.places.build()]); G.tale = G.story = new Tale(G); G.recalc(); qual(); G.player.tp(108, 512); near(); G.ui.open('title');
