@@ -1,0 +1,78 @@
+/* Elian : déplacements, six mouvements d'éléments, vie, caméra à la troisième personne. */
+import * as THREE from 'three';
+import { Person } from './rig.js';
+import { height, normal, waterLevel, solidWater } from '../world/terrain.js';
+import { lavaD } from '../logic/world.js';
+import { clamp, damp, dampA, angDiff, hypot2, lerp } from '../logic/util.js';
+import { MOVES } from '../logic/spells.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), n3 = V(), t3 = V();
+export class Player {
+  constructor(G) { this.G = G; this.pos = V(96, 20, 520); this.vel = V(); this.yaw = 2.6; this.cy = 2.6; this.cp = 0.18; this.hp = 200; this.max = 200; this.r = 0.38; this.h = 1.75; this.ground = true; this.mv = null; this.mt = 0; this.inv = 0; this.shield = null; this.st = {}; this.dead = false; this.cam = V(); this.cd = 5.2; this.shake = 0; this.lockT = null; this.fallY = 0; this.last = V(96, 20, 520); this.aim = V(); this.aimDir = V(0, 0, 1); }
+  async init() {
+    this.rig = await Person.make('m_adventurer', { h: 1.78, drop: (o) => /backpack/i.test(o.name + (o.parent?.name || '')) }); this.G.scene.add(this.rig.root);
+    const st = new THREE.Group(), wood = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.02, 1.7, 6), new THREE.MeshLambertMaterial({ color: '#6b4a2e' })), tip = this.tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.085), new THREE.MeshLambertMaterial({ color: '#cfe3df', emissive: '#7fb0a8', emissiveIntensity: 0.5 })); wood.position.y = 0.15; tip.position.y = 1.06; for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.26, 4), wood.material); g.position.set(Math.cos(i * 2.09) * 0.07, 1.02, Math.sin(i * 2.09) * 0.07); g.rotation.set(Math.sin(i * 2.09) * 0.35, 0, -Math.cos(i * 2.09) * -0.35); st.add(g); } st.add(wood, tip); st.traverse((o) => { o.castShadow = true; o.userData.noLod = true; }); this.staff = st; this.G.scene.add(st);
+  }
+  get eye() { return t3.set(this.pos.x, this.pos.y + 1.35, this.pos.z); }
+  floor(x = this.pos.x, z = this.pos.z, y = this.pos.y) {
+    let h = height(x, z), s = this.G.solids.floor(x, z, y); const w = waterLevel(x, z), g = this.G.grid.peek(Math.floor(x / 2), Math.floor(z / 2)); this.onIce = false;
+    const wa = h < w && solidWater(g, x, z); if (wa) h = w + 0.06; if (g ? g.s === 'gele' && (g.b !== 'gele' || wa) : wa) this.onIce = h > s; return Math.max(h, s);
+  }
+  hurt(d, from, kind) {
+    if (this.dead || this.inv > 0 || this.G.god) return 0; const S = this.shield; if (S && S.absorb > 0) { const a = Math.min(S.absorb, d); S.absorb -= a; d -= a; this.G.fx.ring(this.eye, 1.6, 0.25, S.rgb); if (S.absorb <= 0) this.G.cast.dropShield(); if (d <= 0) return 0; }
+    d *= this.G.runeMul?.('armure') ?? 1; this.hp -= d; this.hurtT = 0.4; this.rig.play('hit'); this.G.audio.play('hurt'); this.G.ui.hurt(d); this.shake = Math.max(this.shake, Math.min(0.5, d / 40)); if (from) { n3.set(this.pos.x - from.x, 0, this.pos.z - from.z).normalize(); this.vel.addScaledVector(n3, Math.min(9, d * 0.5)); }
+    if (this.hp <= 0) this.die(kind); return d;
+  }
+  die() { if (this.dead) return; this.hp = 0; this.dead = true; this.mv = null; this.rig.act = null; this.rig.play('dead'); this.G.onDeath(); }
+  heal(v) { this.hp = Math.min(this.max, this.hp + v); }
+  tp(x, z, y) { this.yaw = this.cy; this.pos.set(x, y ?? this.floor(x, z, 999) + 0.1, z); if (y === undefined) this.pos.y = Math.max(height(x, z), waterLevel(x, z) - 1) + 0.1; this.vel.set(0, 0, 0); this.mv = null; this.fallY = this.pos.y; this.G.snap = true; }
+  move(el) {
+    const G = this.G, f = V(Math.sin(this.cy), 0, Math.cos(this.cy)), wish = this.wish && this.wish.lengthSq() > 0.01 ? this.wish.clone().normalize() : f; G.audio.el(el, 0.5, 0.8); G.stats.moves = (G.stats.moves || 0) + 1;
+    if (el === 'F') { this.mv = 'dash'; this.mt = 0.36; this.vel.copy(wish).multiplyScalar(27); this.vel.y = this.ground ? 3 : 5; G.fx.burst(this.eye, 'F', 24, 6); }
+    if (el === 'E') { this.mv = 'surf'; this.mt = 4.5; }
+    if (el === 'T') { const y = this.pos.y; G.cast.pillar(this.pos.x, this.pos.z, y, 6); this.vel.set(0, 0, 0); }
+    if (el === 'V') { this.vel.y = 16.5; this.ground = false; this.canGlide = true; G.fx.ring(this.pos, 3.5, 0.4, [0.8, 0.95, 0.88]); G.fx.burst(this.pos, 'V', 18, 5); }
+    if (el === 'O') { const a = this.pos.clone(); let d = Math.min(18, this.pos.distanceTo(this.aim)); const dir = this.aimDir.clone(); let q = null; for (let s = d; s > 2; s -= 1) { const x = a.x + dir.x * s, z = a.z + dir.z * s, y = Math.max(height(x, z), waterLevel(x, z) - 0.9, a.y + Math.max(0, dir.y * s) - 0.5); if (!G.solids.at(x, y + 1, z, 0.4)) { q = V(x, y + 0.2, z); break; } } if (q) { this.pos.copy(q); this.vel.multiplyScalar(0.3); this.fallY = q.y; } this.inv = 0.25; G.fx.arc(a.setY(a.y + 1), this.eye.clone(), 'O'); G.fx.burst(this.eye, 'O', 22, 7); }
+    if (el === 'G') { this.mv = 'slide'; this.mt = 2.4; this.sd = wish.clone(); this.sy = this.pos.y; this.sn = 0; }
+  }
+  update(dt, I) {
+    const G = this.G, c = G.caster, p = this.pos, v = this.vel; this.inv = Math.max(0, this.inv - dt); this.hurtT = Math.max(0, (this.hurtT || 0) - dt); for (const k in this.st) this.st[k] = Math.max(0, this.st[k] - dt);
+    const fx = Math.sin(this.cy), fz = Math.cos(this.cy), w = this.wish = V(fx * I.ay - fz * I.ax, 0, fz * I.ay + fx * I.ax); if (w.lengthSq() > 1) w.normalize(); if (this.dead || G.busy) w.set(0, 0, 0);
+    const stun = this.st.stun > 0 || this.st.frozen > 0, run = I.down.run, wl = waterLevel(p.x, p.z), gh = height(p.x, p.z); let mode = 'idle'; if (stun) w.set(0, 0, 0);
+    const cell = G.grid.peek(Math.floor(p.x / 2), Math.floor(p.z / 2)), low = p.y < gh + 0.5; if (!run || w.lengthSq() < 0.01 || this.swim || stun || c.holding || G.mobs.near(45)) this.rt = 0; else this.rt = Math.min(1, (this.rt || 0) + dt / 1.5); /* course lancée, hors combat */ let sp = run ? 9.2 + 8.8 * this.rt : 5; if (cell && low && cell.s === 'boue') sp *= 0.45; if (this.st.root > 0) sp *= 0.3; if (this.st.slow > 0) sp *= 0.6; if (c.holding) sp = Math.min(sp, 4);
+    const fl = this.floor(), wet = fl < wl - 0.05; void fl; this.swim = wet && p.y < wl - 1.0 && this.mv !== 'surf' && this.mv !== 'slide';
+    if (!this.dead && !G.busy && !stun) {
+      const sd = (I.hit.dodgeR ? 1 : 0) - (I.hit.dodgeL ? 1 : 0); if ((I.hit.dodge || sd) && this.mt <= 0 && !(this.dc > 0)) { const d = sd ? V(-fz * sd, 0, fx * sd) : w.lengthSq() > 0.01 ? w : V(-fx, 0, -fz); v.x = d.x * 15; v.z = d.z * 15; this.inv = 0.38; this.dc = 0.75; this.mv = 'dodge'; this.mt = 0.24; G.audio.play('dodge'); G.fx.dust(p, 6); }
+      if (I.hit.jump && (this.ground || this.swim)) { v.y = this.swim ? 7 : 8.2; this.ground = false; this.mv = this.mv === 'surf' ? 'surf' : null; G.audio.play('jump'); }
+    } this.dc = Math.max(0, (this.dc || 0) - dt);
+    this.mt -= dt; if (this.mt <= 0 && this.mv) this.mv = null; let grav = 21;
+    if (this.mv === 'dash') { grav = 2; if (Math.random() < 0.9) G.fx.trail(this.eye, 'F'); G.grid.disc(p.x, p.z, 1, 'F', 1, 0.25); }
+    else if (this.mv === 'dodge') grav = 21;
+    else if (this.mv === 'surf') { const s = wet ? 24 : 14.5, d = w.lengthSq() > 0.01 ? w : V(fx, 0, fz); v.x = damp(v.x, d.x * s, 4, dt); v.z = damp(v.z, d.z * s, 4, dt); if (wet && p.y < wl + 0.3) { p.y = damp(p.y, wl + 0.35, 14, dt); v.y = Math.max(v.y, 0); this.ground = true; } mode = 'surf'; G.fx.wake(p, v); G.grid.disc(p.x, p.z, 1, 'E', 1, 0.3); }
+    else if (this.mv === 'slide') { this.sd.lerp(w.lengthSq() > 0.01 ? w : this.sd, dt * 2.5).normalize(); v.x = this.sd.x * 17; v.z = this.sd.z * 17; this.sn -= dt * 17; if (this.sn <= 0) { this.sn = 1.5; const up = clamp(this.aimDir.y, -0.25, 0.4); this.sy = Math.max(this.sy + up * 1.5, Math.max(height(p.x + this.sd.x * 2, p.z + this.sd.z * 2), wl) + 0.1); G.cast.slab(p.x + this.sd.x * 1.6, this.sy, p.z + this.sd.z * 1.6, Math.atan2(this.sd.x, this.sd.z)); } mode = 'slide'; if (p.y < this.sy - 0.05) p.y = damp(p.y, this.sy, 16, dt); grav = 12; }
+    else { const a = this.ground ? (this.onIce ? 1.6 : 13) : this.swim ? 3 : 3.2; const s = this.swim ? 3.6 : this.gliding ? 12.5 : sp; v.x = damp(v.x, w.x * s, a, dt); v.z = damp(v.z, w.z * s, a, dt); }
+    this.gliding = !this.ground && this.canGlide && I.down.jump && v.y < 0.5 && !this.swim && !this.dead; if (this.gliding) { v.y = damp(v.y, -2.4 + G.updraft(p) * 7, 6, dt); grav = 0; mode = 'glide'; if (Math.random() < 0.3) G.fx.trail(this.eye, 'V'); }
+    if (this.swim) { v.y = damp(v.y, (wl - 1.12 - p.y) * 5, 6, dt); grav = 0; mode = 'swim'; this.st.wet = 4; } v.y -= grav * dt; v.y = Math.max(v.y, -45);
+    const s0 = normal(p.x, p.z, n3), slope = Math.sqrt(1 - s0.y * s0.y) / s0.y; // pente trop raide : on glisse
+    if (this.ground && low && slope > 1.45 && this.mv !== 'surf' && !G.solids.near(p.x, p.z).some((s) => G.solids.inside(s, p.x, p.z) && Math.abs(s.y1 - p.y) < 0.6)) { v.x += s0.x * 34 * dt; v.z += s0.z * 34 * dt; }
+    const N = Math.max(1, Math.ceil(hypot2(v.x, v.z) * dt / 0.35)); for (let i = 0; i < N; i++) { const ox = p.x, oz = p.z; p.x += v.x * dt / N; p.z += v.z * dt / N; G.solids.push(p, this.r, p.y, this.h); const h1 = height(p.x, p.z), h0 = height(ox, oz); if (h1 - Math.max(p.y, h0) > 0.55 && (h1 - h0) / (hypot2(p.x - ox, p.z - oz) + 1e-3) > 2.1) { p.x = ox; p.z = oz; v.x *= 0.5; v.z *= 0.5; break; } if (hypot2(p.x, p.z) > 1120) { const k = 1120 / hypot2(p.x, p.z); p.x *= k; p.z *= k; } }
+    p.y += v.y * dt; const f = this.floor(); if (this.ground && !this.swim && v.y <= 0 && p.y > f && p.y - f < 0.5) p.y = f;
+    if (p.y <= f + 0.01) { if (!this.ground) { const d = -v.y; if (d > 23 && !wet) this.hurt((d - 23) * 4.5, null, 'chute'); if (d > 9) { G.fx.dust(p, 8); G.audio.play('land'); } } p.y = f; if (v.y < 0) v.y = 0; this.ground = true; this.canGlide = false; this.fallY = p.y; } else if (p.y > f + 0.12 && !(this.mv === 'surf' && wet)) this.ground = false; if (this.swim) { this.ground = false; this.canGlide = false; }
+    if (this.ground && !wet && lavaD(p.x, p.z) > 6 && !cell) this.last.copy(p);
+    // le sol agit : feu, lave, charge
+    if (low || this.swim) { const base = lavaD(p.x, p.z) < 4 && (!cell || cell.s === 'lave'), s = cell ? cell.s : base ? 'lave' : ''; if (s === 'lave' || base) { this.lt = (this.lt || 0) - dt; if (this.lt <= 0) { this.lt = 0.5; this.hurt(12, null, 'lave'); if (this.ground && !this.dead) v.y = 7; } } else if (s === 'feu') { this.lt = (this.lt || 0) - dt; if (this.lt <= 0) { this.lt = 0.5; this.hurt(3.5, null, 'feu'); } } if (cell && cell.chg > 0 && !(this.zap > 0)) { this.zap = 1.2; this.hurt(8 * cell.chg, null, 'foudre'); this.st.stun = 0.35; } } this.zap = Math.max(0, (this.zap || 0) - dt);
+    if (this.dead) mode = 'idle'; else if (mode === 'idle') { const q = hypot2(v.x, v.z); mode = !this.ground ? 'air' : q > 6 ? 'run' : q > 0.6 ? 'walk' : 'idle'; if (q > 0.6 && this.ground) { this.foot = (this.foot || 0) + q * dt; if (this.foot > 2.1) { this.foot = 0; G.audio.play('step', 0.25); if (q > 6) G.fx.dust(p, 1, 0.5); } } }
+    const q = hypot2(v.x, v.z), casting = c.holding || this.rig.act === 'cast' || this.rig.act === 'big'; if (casting || this.lockT) this.yaw = dampA(this.yaw, Math.atan2(this.aimDir.x, this.aimDir.z), 16, dt); else if (q > 0.6) this.yaw = dampA(this.yaw, Math.atan2(v.x, v.z), 11, dt);
+    const r = this.rig; r.root.position.copy(p); r.root.rotation.y = this.yaw; r.root.rotation.z = mode === 'glide' ? clamp(-angDiff(this.yaw, Math.atan2(w.x, w.z || 1e-3)) * 0.2, -0.4, 0.4) : 0; r.update(dt, mode, q); r.root.visible = !(this.inv > 0.3 && this.mv !== 'dodge') || Math.floor(G.time * 20) % 2 === 0; if (this.cd < 1.1) r.root.visible = false; r.root.updateMatrixWorld(true);
+    const s = this.staff; r.hand(s.position); s.visible = r.root.visible; s.quaternion.setFromAxisAngle(V(0, 1, 0), this.yaw); const hold = r.act === 'cast' || r.act === 'hold' || r.act === 'big'; this.sr = damp(this.sr || 0, hold ? 1.15 : mode === 'run' ? 0.7 : 0.08, 12, dt); s.rotateX(this.sr); this.tip.getWorldPosition(this.tipW = this.tipW || V());
+  }
+  /* caméra et visée */
+  camera(dt, I, cam) {
+    const G = this.G, o = G.opt, L = this.lockT; if (!G.busy) { this.cy -= I.dx * 0.0023 * o.sens; this.cp = clamp(this.cp + I.dy * 0.0021 * o.sens * (o.inv ? -1 : 1), -1.15, 1.25); }
+    if (L) { if (L.dead || L.pos.distanceTo(this.pos) > 48) this.lockT = null; else { const dx = L.pos.x - this.pos.x, dz = L.pos.z - this.pos.z; this.cy = dampA(this.cy, Math.atan2(dx, dz), 9, dt); this.cp = damp(this.cp, clamp(-Math.atan2(L.pos.y + L.h * 0.5 - this.pos.y - 1.8, hypot2(dx, dz)) + 0.1, -0.7, 0.8), 7, dt); } }
+    const cp = Math.cos(this.cp), d = this.aimDir.set(Math.sin(this.cy) * cp, -Math.sin(this.cp), Math.cos(this.cy) * cp); const zoom = this.mv === 'surf' || this.gliding ? 7.2 : G.camDist || 5.2, rx = -Math.cos(this.cy) * 0.55, rz = Math.sin(this.cy) * 0.55; if (G.snap) { this.cs = this.pos.clone(); G.snap = false; } this.cs = this.cs || this.pos.clone(); this.cs.x = damp(this.cs.x, this.pos.x, 26, dt); this.cs.z = damp(this.cs.z, this.pos.z, 26, dt); this.cs.y = damp(this.cs.y, this.pos.y, 13, dt);
+    const ey = this.cs.y + 1.72, side = G.solids.at(this.cs.x + rx, ey, this.cs.z + rz, 0.25) ? 0 : 1, ex = this.cs.x + rx * side, ez = this.cs.z + rz * side; let dist = zoom; for (let s = 0.4; s <= zoom; s += 0.35) { const x = ex - d.x * s, y = ey - d.y * s, z = ez - d.z * s; if (y < height(x, z) + 0.28 || y < waterLevel(x, z) + 0.15 && this.pos.y > waterLevel(x, z) - 1.3 || G.solids.at(x, y, z, 0.15)) { dist = Math.max(0.5, s - 0.4); break; } } this.cd = dist < this.cd ? damp(this.cd, dist, 30, dt) : damp(this.cd, dist, 5, dt);
+    cam.position.set(ex - d.x * this.cd, ey - d.y * this.cd, ez - d.z * this.cd); this.shake = Math.max(0, this.shake - dt * 1.4); const k = this.shake * this.shake * (o.calm ? 0.15 : 1); if (k > 0) { cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; } cam.lookAt(ex + d.x * 10, ey + d.y * 10, ez + d.z * 10);
+    if (L && !L.dead) this.aim.set(L.pos.x, L.pos.y + L.h * 0.5, L.pos.z); else G.ray(cam.position, d, 90, this.cd + 0.6, this.aim); this.aimDir.copy(this.aim).sub(this.eye).normalize(); if (this.aim.distanceTo(this.eye) < 1.5) this.aimDir.copy(d);
+  }
+}
+export { MOVES, lerp };
