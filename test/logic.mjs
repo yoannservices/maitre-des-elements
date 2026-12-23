@@ -1,10 +1,11 @@
 /* Tests sans navigateur : node test/logic.mjs */
 import assert from 'node:assert/strict';
-import { ELS, resolve, ALL_SPELLS, DUO, TRIO, Caster, TIER, MOVES, canon, spellDamage } from '../src/logic/spells.js';
+import { ELS, resolve, ALL_SPELLS, DUO, TRIO, Caster, TIER, FOE, MOVES, canon, spellDamage } from '../src/logic/spells.js';
 import { Grid, MAX_FIRE, MAX_CELLS, FLOOD_MAX } from '../src/logic/grid.js';
-import { MONSTERS, BOSSES, makeStats, hit, tickStates } from '../src/logic/combat.js';
+import { MONSTERS, BOSSES, PAIR, makeStats, hit, tickStates, affinity } from '../src/logic/combat.js';
 import { readFileSync } from 'node:fs';
 import { PUZZLES, CHESTS, CAMPS, SHRINES, SOURCES, baseHeight, waterLevel, frozen } from '../src/logic/world.js';
+import { MAIN } from '../src/logic/story.js';
 import { rng } from '../src/logic/util.js';
 let n = 0; const T = (name, f) => { f(); n++; console.log('ok', name); };
 
@@ -53,6 +54,16 @@ T('monstres : 14 + 8, faiblesses, réactions, lassitude', () => {
   let a = makeStats(MONSTERS.loup), b = makeStats(MONSTERS.loup); hit(a, 'E', 5); assert.equal(hit(a, 'O', 10).react, 'electrocute'); assert(hit(b, 'O', 10).dmg < 11);
   b = makeStats({ ...MONSTERS.golem, res: {}, weak: {}, armor: 1, hp: 1e4 }); const d0 = hit(b, 'V', 10).dmg; for (let i = 0; i < 12; i++) hit(b, 'V', 10); assert(Math.abs(hit(b, 'V', 10).dmg - d0 / 2) < 0.01);
   a = makeStats(MONSTERS.follet); a.hp = 5; hit(a, 'O', 10); assert(a.hp > 5); a = makeStats(MONSTERS.crabe); assert(hit(a, 'F', 12).dmg < 4); assert(hit(a, 'FG', 30, { breakArmor: 1 }).dmg > 40); tickStates(a, 0.1);
+});
+T('puissance : chaque palier frappe plus fort, une triple écrase une double', () => {
+  const d = (e) => { const s = resolve([...e]); return spellDamage(s) * FOE[s.n]; }; assert(d('F') < d('FO') && d('FO') * 4 < d('FTV') && d('FTV') < d('FTVO') && d('FTVO') < d('FETVOG')); assert(TIER[3].mana > TIER[2].mana * 3 && TIER[3].mana < TIER[4].mana);
+});
+T('boss : paire faible lançable au moment du combat, résistances', () => {
+  const known = new Set(['F']); let mana = 100;
+  for (const s of MAIN) { if (s.t === 'boss' && !BOSSES[s.key].shift) assert(Object.keys(BOSSES[s.key].weak).some((q) => q.length === 2 && [...q].every((e) => known.has(e))), s.key + ' : ' + [...known].join('')); if (s.give) known.add(s.give); mana += s.mana || 0; if (s.fuse === 3) assert(mana > TIER[3].mana); }
+  const D = (key, els, el) => { const m = makeStats(BOSSES[key]); m.el = el; m.armor = 1; return hit(m, els, 10); };
+  assert.equal(D('murene', 'TV').dmg, 26); assert(Math.abs(D('murene', 'ETV').dmg - 10 * Math.sqrt(2.6)) < 0.01, 'une triple qui contient la paire : bonus adouci'); assert(D('murene', 'E').dmg < 2); assert(D('murene', 'EV').aff < 0.6);
+  assert(D('belier', 'O').heal); assert(!D('salamandre', 'FEG').heal); for (const e of ELS) { assert.equal(D('sansforme', PAIR[e], e).aff, 3.6); assert(D('sansforme', e, e).aff < 0.3); assert.deepEqual(affinity({ def: BOSSES.sansforme, el: e }).res, [e]); }
 });
 T('monde : lieux au sec, camps, coffres et énigmes placés', () => {
   assert.equal(PUZZLES.length, 18); assert.equal(CHESTS.length, 24); assert.equal(CAMPS.length, 56); assert.equal(SHRINES.length, 9); assert.equal(SOURCES.length, 6);

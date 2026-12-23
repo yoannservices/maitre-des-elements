@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MONSTERS, BOSSES, MANA_DROP, makeStats, hit as strikeStats, tickStates } from '../logic/combat.js';
 import { CAMPS } from '../logic/world.js';
-import { ELS, EL, resolve } from '../logic/spells.js';
+import { ELS, EL, FOE, resolve } from '../logic/spells.js';
 import { actor, Clips, Person } from './rig.js';
 import { height, waterLevel, normal, solidWater } from '../world/terrain.js';
 import { clamp, damp, dampA, hypot2, angDiff } from '../logic/util.js';
@@ -20,8 +20,8 @@ export class Mob {
   get mid() { return V(this.pos.x, this.pos.y + this.h * 0.5, this.pos.z); }
   hit(els, raw, o = {}) {
     if (this.dead || this.hidden || this.spawnT > 0) return; const G = this.G; if (this.caged > 0 && els.includes('O') && !this.zapC) { this.zapC = true; G.cast.area(this.pos.x, this.pos.y + 1, this.pos.z, 6, 'O', this.cageRaw || 10, 'moi', { skip: new Set([this, G.player]) }); G.fx.ring(this.pos, 6, 0.3, EL.O.rgb); this.zapC = false; }
-    if (this.sleep) { this.sleep = false; this.wake(); } const r = strikeStats(this, els, raw, o); this.flash = r.heal ? -0.2 : 0.14; if (raw > 0) { this.aggro = 12; G.lastFoe = this; G.foeT = 5; } if (r.dmg > 0.5 && o.by === 'moi') G.stats.dmg += r.dmg; if (this.def.wetGrow && els.includes('E') && this.scale < 1.7 && !this.boss) { this.scale *= 1.12; this.max *= 1.1; this.hp += 3; this.a.root.scale.setScalar(this.scale); }
-    if (r.react && o.by === 'moi' && !(this.rcd > 0)) { this.rcd = 1; G.gainMana(3, this.mid); G.ui.word(this, { electrocute: 'Électrocuté', gele: 'Gelé', brise: 'Brisé', attise: 'Attisé', vapeur: 'Vapeur', paralyse: 'Paralysé' }[r.react]); } if (r.heal) G.ui.word(this, 'Absorbé'); if (this.boss) this.checkPhase(); if (this.dead) this.die(); return r;
+    if (this.sleep) { this.sleep = false; this.wake(); } if (o.by === 'moi') raw *= FOE[o.n || els.length]; const r = strikeStats(this, els, raw, o); this.flash = r.heal ? -0.2 : 0.14; if (raw > 0) { this.aggro = 12; G.lastFoe = this; G.foeT = 5; } if (r.dmg > 0.5 && o.by === 'moi') G.stats.dmg += r.dmg; if (this.def.wetGrow && els.includes('E') && this.scale < 1.7 && !this.boss) { this.scale *= 1.12; this.max *= 1.1; this.hp += 3; this.a.root.scale.setScalar(this.scale); }
+    if (r.react && o.by === 'moi' && !(this.rcd > 0)) { this.rcd = 1; G.gainMana(3, this.mid); G.ui.word(this, { electrocute: 'Électrocuté', gele: 'Gelé', brise: 'Brisé', attise: 'Attisé', vapeur: 'Vapeur', paralyse: 'Paralysé' }[r.react]); } if (r.heal) G.ui.word(this, 'Absorbé'); else if (this.boss && raw > 0 && o.by === 'moi' && !(this.affT > G.time)) { const w = r.aff >= 1.4 ? 'Point faible !' : r.aff <= 0.6 ? 'Résiste' : ''; if (w) { this.affT = G.time + 1.2; G.ui.word(this, w, r.aff > 1 ? 'weak' : 'res'); if (r.aff > 1) { G.audio.play('weak'); G.fx.ring(this.mid, this.r * 3 + 2, 0.4, [1, 0.85, 0.35]); } } } if (this.boss) this.checkPhase(); if (this.dead) this.die(); return r;
   }
   checkPhase() { const k = this.hp / this.max, p = k < 0.25 ? 3 : k < 0.5 ? 2 : k < 0.75 ? 1 : 0; while (this.phase < p) { this.phase++; this.G.gainMana(45, this.mid); this.G.player.heal(15); this.G.fx.ring(this.pos, 12, 0.8, [1, 0.9, 0.6]); this.G.audio.play('roar', 0.9); this.st.stun = Math.max(this.st.stun || 0, 0.8); this.G.ui.word(this, 'Phase ' + Math.min(3, this.phase + 1 - (this.phase > 2 ? 1 : 0))); } }
   wake() { this.G.mobs.onWake?.(this); this.G.audio.play('roar', 1); this.G.player.shake = 0.5; }

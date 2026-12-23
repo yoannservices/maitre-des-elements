@@ -1,5 +1,6 @@
 /* Monstres, états et dégâts (sans Three.js). */
 import { clamp } from './util.js';
+// weak accepte aussi une paire ('TV') : elle compte dès que la fusion contient les deux éléments
 // size : 1 petit, 2 moyen, 3 grand. weak / res : multiplicateurs par élément (heal = soigne). armor : dégâts divisés tant qu'elle tient
 const M = (name, zone, model, o) => ({ name, zone, model, hp: 40, dmg: 8, speed: 5, size: 1, len: 1.6, reach: 1.9, sight: 26, cd: 1.6, weak: {}, res: {}, ...o });
 export const MONSTERS = {
@@ -20,17 +21,21 @@ export const MONSTERS = {
 };
 export const MANA_DROP = [0, 10, 20, 40];
 export const BOSSES = {
-  cerf: M('Le Grand Cerf', 'foret', 'stag', { hp: 420, dmg: 14, speed: 9, size: 3, len: 5.2, reach: 3.6, charge: 1, moves: ['charge', 'ruade', 'racines'], weak: { F: 1.2, E: 1.1 } }),
-  titan: M('Le Titan de Grès', 'canyons', 'golem', { hp: 900, dmg: 20, speed: 2.6, size: 3, len: 7, tall: 1, reach: 5.5, armor: 1.5, soften: 1, moves: ['rochers', 'secousse', 'piliers'], weak: { E: 1.5 }, res: { T: 0.5 } }),
-  reine: M('La Reine des Rapaces', 'falaises', 'eagle', { hp: 950, dmg: 17, speed: 12, size: 3, len: 7, fly: 9, moves: ['pique', 'plumes', 'bourrasque'], weak: { T: 1.5, G: 1.5 }, res: { V: 0.3 } }),
-  murene: M('La Murène des Marées', 'lagunes', 'snake_angry', { hp: 1200, dmg: 20, speed: 8, size: 3, len: 9, tall: 1, reach: 6, waterRegen: 1, moves: ['vague', 'crachat', 'plongeon'], weak: { O: 1.6, G: 1.2 }, res: { E: 0.2 } }),
-  mammouth: M('Le Mammouth Fêlé', 'glacier', 'mammoth', { hp: 1450, dmg: 24, speed: 7, size: 3, len: 7.5, reach: 5, charge: 1, armor: 1.7, iceArmor: 1, moves: ['charge', 'secousse', 'stalactites'], weak: { F: 1.6 }, res: { G: 0.1 } }),
-  belier: M('Le Bélier-Tonnerre', 'plaine', 'bull', { hp: 1600, dmg: 24, speed: 11, size: 3, len: 6, reach: 4, charge: 1, moves: ['charge', 'foudre', 'arcs'], weak: { T: 1.6 }, res: { O: -0.3 } }),
-  salamandre: M('La Salamandre Mère', 'volcan', 'stegosaurus', { hp: 1900, dmg: 26, speed: 6, size: 3, len: 9, reach: 5, moves: ['souffle', 'lave', 'bombes'], weak: { E: 1.6, G: 1.3 }, res: { F: -0.3 } }),
-  sansforme: M('Le Sans-Forme', 'oeil', null, { hp: 2600, dmg: 26, speed: 5, size: 3, len: 8, fly: 3, reach: 5, shift: 1, moves: ['orbes', 'vague', 'foudre', 'stalactites', 'bombes', 'bourrasque'] }),
+  cerf: M('Le Grand Cerf', 'foret', 'stag', { hp: 600, dmg: 14, speed: 9, size: 3, len: 5.2, reach: 3.6, charge: 1, moves: ['charge', 'ruade', 'racines'], weak: { F: 1.5, FE: 2.2 }, res: { T: 0.4 } }),
+  titan: M('Le Titan de Grès', 'canyons', 'golem', { hp: 900, dmg: 20, speed: 2.6, size: 3, len: 7, tall: 1, reach: 5.5, armor: 1.5, soften: 1, moves: ['rochers', 'secousse', 'piliers'], weak: { E: 1.6, FE: 2.2, EV: 2.5 }, res: { T: 0.2, F: 0.6 } }),
+  reine: M('La Reine des Rapaces', 'falaises', 'eagle', { hp: 1100, dmg: 17, speed: 12, size: 3, len: 7, fly: 9, moves: ['pique', 'plumes', 'bourrasque'], weak: { T: 1.6, G: 1.5, FT: 3.6 }, res: { V: 0.2, E: 0.6 } }),
+  murene: M('La Murène des Marées', 'lagunes', 'snake_angry', { hp: 1900, dmg: 20, speed: 8, size: 3, len: 9, tall: 1, reach: 6, waterRegen: 1, moves: ['vague', 'crachat', 'plongeon'], weak: { O: 1.6, G: 1.2, TV: 2.6 }, res: { E: 0.1, F: 0.4 } }),
+  mammouth: M('Le Mammouth Fêlé', 'glacier', 'mammoth', { hp: 3000, dmg: 24, speed: 7, size: 3, len: 7.5, reach: 5, charge: 1, armor: 1.7, iceArmor: 1, moves: ['charge', 'secousse', 'stalactites'], weak: { F: 1.6, FT: 2.5 }, res: { G: 0.1, E: 0.5 } }),
+  belier: M('Le Bélier-Tonnerre', 'plaine', 'bull', { hp: 2800, dmg: 24, speed: 11, size: 3, len: 6, reach: 4, charge: 1, moves: ['charge', 'foudre', 'arcs'], weak: { T: 1.6, ET: 2.5 }, res: { O: -0.3, V: 0.5 } }),
+  salamandre: M('La Salamandre Mère', 'volcan', 'stegosaurus', { hp: 3400, dmg: 26, speed: 6, size: 3, len: 9, reach: 5, moves: ['souffle', 'lave', 'bombes'], weak: { E: 1.6, G: 1.3, EG: 4.5 }, res: { F: -0.3, T: 0.5 } }),
+  sansforme: M('Le Sans-Forme', 'oeil', null, { hp: 3600, dmg: 26, speed: 5, size: 3, len: 8, fly: 3, reach: 5, shift: 1, moves: ['orbes', 'vague', 'foudre', 'stalactites', 'bombes', 'bourrasque'] }),
 };
 // élément opposé : ce qui blesse le mieux le Sans-Forme selon sa forme du moment
 export const COUNTER = { F: 'E', E: 'O', T: 'V', V: 'T', O: 'T', G: 'F' };
+// paire qui le blesse encore plus
+export const PAIR = { F: 'EG', E: 'TV', T: 'EV', V: 'TO', O: 'ET', G: 'FT' };
+/* ce qui blesse et ce qui n'atteint presque pas un monstre en ce moment : listes d'éléments ou de paires */
+export function affinity(m) { const d = m.def; return d.shift ? { weak: [COUNTER[m.el], PAIR[m.el]], res: [m.el] } : { weak: Object.keys(d.weak), res: Object.keys(d.res).filter((e) => d.res[e] < 1) }; }
 
 export function makeStats(def, level = 1) { return { def, hp: def.hp * (1 + 0.12 * (level - 1)), max: def.hp * (1 + 0.12 * (level - 1)), armor: def.armor || 1, st: {}, seen: {}, dead: false }; }
 /* Dégâts d'un sort sur un monstre. Modifie ses états. Renvoie { dmg, react } ; react = réaction avec un état (donne du mana) */
@@ -40,7 +45,10 @@ export function hit(m, els, raw, o = {}) {
     let w = d.weak[e] ?? d.res[e] ?? 1; if (d.shift) w = m.el === e ? 0.2 : COUNTER[m.el] === e ? 1.8 : 1;
     if (w < 0) { heal += -w; w = 0; } const s = m.seen[e] || 0; k += w * (1 - 0.5 * clamp(s / 8, 0, 1));
   }
-  k /= L.length; const pair = d.weak[L.join('')]; if (pair) k = Math.max(k, pair);
+  k /= L.length; const pair = (w) => L.length > 2 ? Math.sqrt(w) : w; // une fusion à trois est déjà très forte (FOE)
+  const best = (w) => { if (w > k) { k = w; heal = 0; } };
+  if (d.shift) { if ([...PAIR[m.el]].every((e) => L.includes(e))) best(pair(3.6)); } else for (const q in d.weak) if (q.length > 1 && [...q].every((e) => L.includes(e))) best(pair(d.weak[q]));
+  const aff = heal ? 0 : k; // avant les états : sert à annoncer point faible ou résistance
   for (const e of L) for (const q in m.seen) if (q !== e && !L.includes(q)) m.seen[q] = Math.max(0, m.seen[q] - 0.5);
   if (!o.tick) for (const e of L) m.seen[e] = Math.min(8, (m.seen[e] || 0) + 1);
   if (st.wet > 0 && L.includes('O')) { k *= 1.6; st.stun = Math.max(st.stun || 0, 1.2); react = 'electrocute'; }
@@ -58,7 +66,7 @@ export function hit(m, els, raw, o = {}) {
   if (o.stun) st.stun = Math.max(st.stun || 0, o.stun * (d.size > 2 ? 0.4 : 1)); if (o.freeze && !d.iceArmor) st.frozen = Math.max(st.frozen || 0, o.freeze * (d.size > 2 ? 0.35 : 1));
   if (st.broken > 0) k *= 1.5; const small = L.length === 1 ? m.armor : Math.sqrt(m.armor);
   const dmg = (raw * k) / small; m.hp = Math.min(m.max, m.hp - dmg + (heal * raw) / L.length); if (m.hp <= 0) m.dead = true;
-  return { dmg, react, heal: heal > 0 };
+  return { dmg, react, heal: heal > 0, aff };
 }
 export function tickStates(m, dt) { let burn = 0; for (const k in m.st) if (k !== 'chill' && m.st[k] > 0) m.st[k] = Math.max(0, m.st[k] - dt); if (m.st.burn > 0) { burn = 4 * dt * (m.def.weak.F || 1); m.hp -= burn; if (m.hp <= 0) m.dead = true; } return burn; }
 /* dégâts que le joueur s'inflige : part de TIER.self, plafonnée pour ne jamais tuer en un coup depuis la pleine vie */

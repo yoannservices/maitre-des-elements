@@ -13,9 +13,11 @@ export const HOLD_AFTER = 0.45;   // s de clic gardé avant le sort continu
 export const CHARGE_MAX = 1.5;    // s de clic gardé pour doubler une fusion
 // par nombre d'éléments : mana, recharge, puissance, part des dégâts subie par le lanceur
 export const TIER = [null,
-  { mana: 0, cd: 0.4, pow: 1, self: 0.2 }, { mana: 20, cd: 1.5, pow: 2.5, self: 0.3 }, { mana: 45, cd: 4, pow: 5, self: 0.4 },
+  { mana: 0, cd: 0.4, pow: 1, self: 0.2 }, { mana: 20, cd: 1.5, pow: 2.5, self: 0.3 }, { mana: 70, cd: 4, pow: 5, self: 0.4 },
   { mana: 80, cd: 12, pow: 9, self: 0.5 }, { mana: 80, cd: 12, pow: 9, self: 0.5 }, { mana: 150, cd: 180, pow: 20, self: 0.6 }];
 export const BASE_DMG = 12;
+// dégâts multipliés sur les monstres seulement, par nombre d'éléments : le lanceur, les énigmes et le décor gardent la puissance de TIER
+export const FOE = [1, 1.7, 1.8, 5, 4.5, 4.5, 5];
 
 const S = (id, els, name, form, p, combat, decor) => ({ id, els, name, form, combat, decor, r: 2, range: 30, dur: 0, k: 1, ...p });
 // ---------- 18 sorts à un élément : bref (tap), maintenu (hold), défense (def) ----------
@@ -86,7 +88,7 @@ export const TRIO = [
   S('TOG', 'TOG', 'Cristaux Tesla', 'crystals', { r: 13, dur: 14, cnt: 3 }, 'Des cristaux qui tirent entre eux.', 'Chaque cristal posé agrandit le réseau.'),
   S('VOG', 'VOG', 'Aurore', 'aurora', { r: 13, dur: 8, freeze: 1 }, 'Rideau de lumière qui gèle et foudroie.', 'Éclaire la nuit, révèle les secrets cachés.'),
 ];
-export const ORIGIN = S('ALL', 'FETVOG', 'Tornade originelle', 'origin', { r: 16, dur: 25, speed: 8, pull: 26 }, 'Une tornade des six éléments pendant 25 secondes.', 'Arrache arbres, rochers et monstres. Reste loin.');
+export const ORIGIN = S('ALL', 'FETVOG', 'Tornade originelle', 'origin', { r: 16, dur: 25, speed: 5, pull: 26 }, 'Une tornade des six éléments pendant 25 secondes.', 'Arrache arbres, rochers et monstres. Reste loin.');
 const MODS = { F: 'laisse des flammes', E: 'mouille et repousse', T: 'fait trembler le sol', V: 'se déplace et aspire', O: 'fait tomber des éclairs', G: 'gèle ce qui survit' };
 
 export const canon = (els) => ELS.filter((e) => els.includes(e)).join('');
