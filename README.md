@@ -1,5 +1,7 @@
 # Maître des éléments
 
+Version : 1.0.0 (2026-12-25)
+
 Aventure en monde ouvert à la 3e personne, dessin simple aux couleurs unies. Tu es Elian, apprenti veilleur de l'île d'Arven. Six éléments se combinent par deux, par trois ou plus : les sorts changent le décor (feu qui court dans l'herbe, eau gelée, sol creusé, courant dans les flaques) et le décor se répare seul.
 
 - **État :** terminé et publié le 2026-12-23 sur https://yoannservices.github.io/maitre-des-elements/ (dépôt `yoannservices/maitre-des-elements`). Mis à jour le même jour : effets et sons des fusions, dégâts, points faibles des boss, salto, roue des éléments (C), Sans-Forme simplifié.
@@ -7,7 +9,7 @@ Aventure en monde ouvert à la 3e personne, dessin simple aux couleurs unies. Tu
 
 ## Lancer
 
-Serveur commun, depuis `Loisirs\` : `node ville-claude/serveur.js --ouvrir`, puis http://localhost:5180/loisirs/maitre-des-elements/
+Serveur commun, depuis `Loisirs\` : `node prive/ville-claude/serveur.js --ouvrir`, puis http://localhost:5180/loisirs/maitre-des-elements/
 
 ## Contenu
 
@@ -50,7 +52,7 @@ Serveur commun, depuis `Loisirs\` : `node ville-claude/serveur.js --ouvrir`, pui
 - `src/audio.js` : `fuse`, `big`, `launch` et `pick` pour les fusions, avec écho de salle ; une note par élément (`NOTE`).
 - Boules d'énergie : `b_<élément>` dans `cast.js` (effet à l'impact) ; les fusions de `THROWN` voyagent en boule puis s'ouvrent.
 - DA : menus en grimoire, papier et encre, polices Alegreya et Alegreya Sans, accent rouge du repère.
-- Modèles : `models/`, 69 fichiers CC0, crédits dans `web/assets/models/CREDITS.md`.
+- Modèles : `models/`, 69 fichiers CC0, crédits dans `public/web/assets/models/CREDITS.md`.
 
 ## Boss : points faibles et résistances
 
