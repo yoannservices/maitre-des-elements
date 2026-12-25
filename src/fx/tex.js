@@ -47,14 +47,15 @@ export const CIRCLE = (() => {
 const HEAD = 'varying vec3 xQ, xO, xN, xE; varying vec2 xU;\n';
 const BODY = {
   rock: 'diffuseColor.rgb *= mix(.42, 1., smoothstep(.02, .2, t.g)) * (.62 + .66 * t.r) * (.92 + .16 * t.b); diffuseColor.rgb *= .93 + .13 * sin(xQ.y * 8. + t.r * 7.);',
-  ice: 'diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb * (.62 + .7 * t.r), .3 + .7 * smoothstep(0., .13, t.g)); xG = vec3(.3, .58, .7) * rim + vec3(.12, .25, .3) * smoothstep(.62, .8, t.r);',
-  crys: 'float gl = .5 + .5 * sin(time * 4. + t.r * 12.); diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb * (.7 + .6 * t.r), smoothstep(0., .12, t.g)); xG = vec3(.62, .45, 1.) * (rim * .9 + .35 * gl * (1. - smoothstep(0., .2, t.g)));',
-  obsi: 'diffuseColor.rgb *= .6 + .8 * t.r; xG = vec3(1., .33, .1) * (1. - smoothstep(0., .1, t.g)) * (.55 + .45 * sin(time * 5. + t.r * 9.)) + vec3(.35, .2, .5) * rim;',
+  ice: 'diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb * (.62 + .7 * t.r), .3 + .7 * smoothstep(0., .13, t.g)); xG = vec3(.3, .58, .7) * rim + vec3(.12, .25, .3) * smoothstep(.62, .8, t.r) + vec3(.9, 1., 1.) * L(.12, t);',
+  crys: 'float gl = .5 + .5 * sin(time * 4. + t.r * 12.); diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb * (.7 + .6 * t.r), smoothstep(0., .12, t.g)); xG = vec3(.62, .45, 1.) * (rim * .9 + .35 * gl * (1. - smoothstep(0., .2, t.g))) + vec3(1., .95, 1.) * L(.12, t);',
+  // verre volcanique : noir profond, ciel qui s'y reflète, ondes de cassure, veines encore chaudes
+  obsi: 'float on = sin(length(xQ - vec3(.35, .5, -.2)) * 9. + t.r * 16.) * t.g; vec3 r = reflect(-normalize(xE), normalize(normalize(xN) + on * .13 * vec3(t.r, .5, t.b))); diffuseColor.rgb *= .25 + .45 * t.r; xG = vec3(.4, .5, .68) * smoothstep(.25, .8, r.y + (t.r - .5) * .35) * .6 + vec3(1., .96, .92) * L(.2, t) * 1.3 + vec3(1.3, .42, .08) * (1. - smoothstep(.02, .11, t.g)) * (.8 + .5 * sin(time * 5. + t.r * 9.)) + vec3(.4, .26, .62) * rim * .45;',
   lava: 'float c = smoothstep(.04, .42, t.g + .1 * sin(time * 3. + t.r * 10.)); diffuseColor.rgb = mix(mix(vec3(1., .9, .42), diffuseColor.rgb, smoothstep(0., .5, c)), diffuseColor.rgb * vec3(.3, .1, .09), smoothstep(.55, 1., c) * (.55 + .4 * t.r));',
   orb: 'float s = t.r * .6 + T(xQ * .8 - vec3(time * .5, time * .3, 0.)).r * .6; diffuseColor.rgb = mix(diffuseColor.rgb * (.5 + .9 * s), vec3(1.), smoothstep(.62, .86, s) * .85) + diffuseColor.rgb * rim * .7;',
   wave: 'vec4 w = texture2D(nz, vec2(xU.x * 1.4, xU.y * .8 - time * .7)), w2 = texture2D(nz, vec2(xU.x * 2.3 + .4, xU.y * 1.1 - time * 1.1)); float f = max(smoothstep(.6, .92, xU.y + (w.r - .5) * .55), (1. - smoothstep(0., .22, w2.g)) * .5 * smoothstep(.1, .5, xU.y)); diffuseColor.rgb = mix(diffuseColor.rgb * (.62 + .66 * w.r), min(vec3(1.), diffuseColor.rgb * 1.7 + .3), f);',
 };
-const KIND = { rock: 'rock', col: 'rock', ice: 'ice', slab: 'ice', crys: 'crys', obsi: 'obsi', lava: 'lava', orb: 'orb', wave: 'wave' };
+const KIND = { rock: 'rock', col: 'rock', ice: 'ice', slab: 'ice', crys: 'crys', obsi: 'obsi', lame: 'obsi', lava: 'lava', orb: 'orb', wave: 'wave' };
 export function dressMat(mat, name) {
   const k = KIND[name]; if (!k) return; const moving = k === 'orb' || k === 'lava' ? ' + vec3(0., time * .12, time * .08)' : '';
   mat.customProgramCacheKey = () => 'matiere-' + k; mat.onBeforeCompile = (s) => {
@@ -62,7 +63,8 @@ export function dressMat(mat, name) {
     s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       mat4 xM = instanceMatrix; vec3 xS = vec3(length(xM[0].xyz), length(xM[1].xyz), length(xM[2].xyz)); xQ = position * xS; xO = normal; xU = uv; xN = normalMatrix * mat3(xM) * (normal / max(xS * xS, 1e-4)); xE = -(modelViewMatrix * xM * vec4(position, 1.)).xyz;`);
     s.fragmentShader = HEAD + `uniform sampler2D nz; uniform float time; vec3 xG = vec3(0.);
-      vec4 T(vec3 q) { vec3 a = abs(xO); return a.y > max(a.x, a.z) * 1.2 ? texture2D(nz, q.xz * .42) : mix(texture2D(nz, q.zy * .42), texture2D(nz, q.xy * .42), smoothstep(.4, .6, a.z / (a.x + a.z + 1e-4))); }\n` + s.fragmentShader
+      vec4 T(vec3 q) { vec3 a = abs(xO); return a.y > max(a.x, a.z) * 1.2 ? texture2D(nz, q.xz * .42) : mix(texture2D(nz, q.zy * .42), texture2D(nz, q.xy * .42), smoothstep(.4, .6, a.z / (a.x + a.z + 1e-4))); }
+      float L(float b, vec4 t) { return pow(max(0., dot(reflect(-normalize(xE), normalize(normalize(xN) + (t.rgb - .5) * b)), normalize(vec3(.35, .8, .5)))), 30.); } /* reflet du soleil */\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n { vec4 t = T(xQ${moving}); float rim = pow(1. - abs(dot(normalize(xN), normalize(xE))), 2.2); ${BODY[k]} }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += xG;');
   };

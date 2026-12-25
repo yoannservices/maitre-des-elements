@@ -1,24 +1,25 @@
 /* Tests sans navigateur : node test/logic.mjs */
 import assert from 'node:assert/strict';
-import { ELS, resolve, ALL_SPELLS, DUO, TRIO, Caster, TIER, FOE, MOVES, canon, spellDamage } from '../src/logic/spells.js';
+import { ELS, resolve, ALL_SPELLS, DUO, TRIO, Caster, TIER, FOE, MOVES, DRAGON, BREATH, canon, spellDamage, GRAND } from '../src/logic/spells.js';
 import { Grid, MAX_FIRE, MAX_CELLS, FLOOD_MAX } from '../src/logic/grid.js';
 import { MONSTERS, BOSSES, PAIR, makeStats, hit, tickStates, affinity, bestVs } from '../src/logic/combat.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PUZZLES, CHESTS, CAMPS, SHRINES, SOURCES, baseHeight, waterLevel, frozen } from '../src/logic/world.js';
 import { MAIN } from '../src/logic/story.js';
 import { rng } from '../src/logic/util.js';
+import { readOpt, writeOpt } from '../src/logic/save.js';
 let n = 0; const T = (name, f) => { f(); n++; console.log('ok', name); };
 
 T('63 mélanges donnent un sort, avec un nom et une forme', () => {
   const seen = new Set(); let c = 0;
-  for (let m = 1; m < 64; m++) { const e = ELS.filter((_, i) => m & (1 << i)), s = resolve(e); assert(s && s.name && s.form && s.r > 0, e.join('')); assert.equal(s.n, e.length); if (e.length < 4 || e.length === 6) seen.add(s.name); c++; }
-  assert.equal(c, 63); assert.equal(seen.size, 6 + 15 + 20 + 1); assert.equal(DUO.length, 15); assert.equal(TRIO.length, 20); assert.equal(ALL_SPELLS.length, 54);
+  for (let m = 1; m < 64; m++) { const e = ELS.filter((_, i) => m & (1 << i)), s = resolve(e); assert(s && s.name && s.form && s.r > 0, e.join('')); assert.equal(s.n, e.length); seen.add(s.name); c++; }
+  assert.equal(c, 63); assert.equal(seen.size, 63, 'un nom propre à chaque fusion'); assert.equal(Object.keys(GRAND).length, 21); assert.equal(DUO.length, 15); assert.equal(TRIO.length, 20); assert.equal(ALL_SPELLS.length, 54);
   assert.equal(new Set(ALL_SPELLS.map((s) => s.id)).size, 54); assert.equal(Object.keys(MOVES).length, 6);
 });
 T('l’ordre ne compte pas à 2 et 3, il compte à 4', () => {
   for (const s of [...DUO, ...TRIO]) assert.equal(resolve([...s.els].reverse()).id, s.id);
-  assert.notEqual(resolve(['F', 'E', 'T', 'V']).name, resolve(['V', 'T', 'E', 'F']).name); assert(Math.abs(resolve(['F', 'T', 'V', 'O', 'G']).r - resolve(['F', 'T', 'V']).r * 1.96) < 1e-6);
-  assert.equal(resolve(['F', 'T', 'V', 'O', 'G']).name, 'Cataclysme : Éruption + Foudre + Glace');
+  assert.notEqual(resolve(['F', 'E', 'T', 'V']).sub, resolve(['V', 'T', 'E', 'F']).sub); assert.equal(resolve(['F', 'E', 'T', 'V']).name, resolve(['V', 'T', 'E', 'F']).name); assert(Math.abs(resolve(['F', 'T', 'V', 'O', 'G']).r - resolve(['F', 'T', 'V']).r * 1.96) < 1e-6);
+  assert.equal(resolve(['F', 'T', 'V', 'O', 'G']).name, 'Ragnarök'); assert.equal(resolve(['F', 'T', 'V', 'O', 'G']).sub, 'Éruption + Foudre + Glace');
 });
 const mk = () => { const log = [], c = new Caster({ cast: (s, o) => log.push([s.id, o.charge]), fail: (w) => log.push('!' + w), hold: (s) => log.push('h' + s.id) }); c.known = new Set(ELS); return [c, log]; };
 T('sélection : une touche allume, la même éteint, le choix reste après le tir', () => {
@@ -77,6 +78,16 @@ T('monde : lieux au sec, camps, coffres et énigmes placés', () => {
   for (const o of PUZZLES) { let a = 1e9, b = -1e9; for (let i = 0; i < 16; i++) { const y = baseHeight(o.x + Math.cos(i * 0.393) * 9, o.z + Math.sin(i * 0.393) * 9); a = Math.min(a, y); b = Math.max(b, y); } assert(b - a < 3.5, 'énigme en pente : ' + at(o)); }
   for (const c of CAMPS) { for (const m of c.list) assert(MONSTERS[m], 'monstre inconnu ' + m); for (const p of PUZZLES) assert(Math.hypot(p.x - c.x, p.z - c.z) > 30, 'camp sur une énigme : ' + at(c)); }
   for (const s of SOURCES) assert(BOSSES[s.boss], s.boss);
+});
+T('dragon : recharge commune aux six, retour à temps ou avant', () => {
+  const L = [], c = new Caster({ move: (e) => L.push(e), land: () => L.push('sol') }); c.known = new Set(['F', 'E']); assert(!c.move('V')); assert(c.move('F')); assert(!c.move('E')); c.land(); c.land(); assert(!c.move('E')); for (let i = 0; i < 10; i++) c.update(DRAGON.cd / 9); assert(c.move('E')); for (let i = 0; i < 10; i++) c.update(DRAGON.dur / 9); assert.equal(c.fly, null); assert.deepEqual(L, ['F', 'sol', 'E', 'sol']); assert.equal(Object.keys(BREATH).join(''), 'FETVOG');
+});
+T('options : l’ancienne case Musique devient un volume', () => {
+  const m = {}; globalThis.localStorage = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; assert.equal(readOpt().mus, 0.8); writeOpt({ music: false }); assert.equal(readOpt().mus, 0); writeOpt({ ...readOpt(), mus: 0.5 }); assert.equal(readOpt().mus, 0.5);
+});
+T('sons : chaque fichier attendu existe et figure dans les crédits', () => {
+  const src = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8'), rec = new Function('return ' + src.match(/const REC = (\{.*?\});/)[1])(), loop = new Function('return ' + src.match(/LOOP = (\[.*?\])/)[1])(), F = [...Object.entries(rec).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1))), ...loop.map((n) => 'b_' + n)].map((n) => n + '.ogg').sort(), dir = new URL('../sons/', import.meta.url);
+  assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.ogg')).sort(), F); const cr = readFileSync(new URL('CREDITS.md', dir), 'utf8'); for (const f of F) assert(cr.includes('`' + f.replace(/\d*\.ogg$/, '') + '`'), 'sans crédit : ' + f);
 });
 T('chaque forme de sort est dessinée par le jeu', () => {
   const src = readFileSync(new URL('../src/fx/cast.js', import.meta.url), 'utf8');

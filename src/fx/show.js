@@ -59,19 +59,19 @@ export class Show {
   step(el, p) { this.circle(p, 2.1, [el], 0.75); this.shock(p, 3.4, [el], 0.5); this.helix(p, [el, el], 0.6, 0.5, 1.5, 2.8, 1.3, 0.22); }
   /* départ d'une fusion, autour du joueur */
   launch(els) { const P = this.G.player, n = els.length, big = n > 2; this.G.audio.launch(els); this.circle(P.pos, big ? 4 : 2.6, els, big ? 1.1 : 0.7); this.helix(() => P.pos, els, big ? 1 : 0.65, 0.7, big ? 2.4 : 1.4, big ? 5.5 : 3.4, 1.8, big ? 0.36 : 0.24); if (big) this.shock(P.pos, 7, els, 0.6); }
-  /* une fusion s'ouvre en p */
-  fuse(p, els, r) {
+  /* une fusion s'ouvre en p. film : elle sort d'une cinématique, qui a déjà montré la colonne et le dôme */
+  fuse(p, els, r, film) {
     const G = this.G, fx = G.fx, n = els.length, g = V(p.x, top(p.x, p.z), p.z), near = clamp(1 - g.distanceTo(G.player.pos) / 90, 0.15, 1); G.audio.fuse(els, near);
     if (n === 2) { const Q = clamp(r * 1.2, 5, 9); this.circle(g, Q, els, 1.5); this.shock(g, Q * 1.5, els, 0.8); this.dome(p, Q * 0.62, els, 0.55); this.helix(g, els, 1.15, 0.8, 2.8, 10, 2, 0.5); for (const e of els) fx.burst(V(g.x, g.y + 1, g.z), e, 14, 9, 0.9); fx.light(p, els[0], 130, 0.5); G.player.shake = Math.max(G.player.shake, 0.4 * near); return; }
-    const Q = clamp(r * 1.35, 10, 15) * (n > 3 ? 1.35 : 1), T = 2.9; this.sky(0.6, 1.8); this.flash(0.7); G.player.shake = Math.max(G.player.shake, 0.85 * near); this.circle(g, Q, els, T, 1); this.dome(p, Q * 0.95, els, 0.8); this.beam(g, 1.9, 75, els, 1.5); this.helix(g, els, 2.1, 1.6, 7, 27, 2.6, 1.1); this.signs(g, els, Q * 0.62, 7, 3, 2.5); fx.light(p, els[0], 260, 0.9);
+    const Q = clamp(r * 1.35, 10, 15) * (n > 3 ? 1.35 : 1), T = 2.9; this.sky(0.6, 1.8); if (!film) { this.flash(0.7); this.dome(p, Q * 0.95, els, 0.8); this.beam(g, 1.9, 75, els, 1.5); } G.player.shake = Math.max(G.player.shake, 0.85 * near); this.circle(g, Q, els, T, 1); this.helix(g, els, 2.1, 1.6, 7, 27, 2.6, 1.1); this.signs(g, els, Q * 0.62, 7, 3, 2.5); fx.light(p, els[0], 260, 0.9);
     els.forEach((e, i) => G.later(0.02 + i * 0.17, () => { this.shock(g, Q * (1.15 + i * 0.3), [e], 0.85); fx.burst(V(g.x, g.y + 1.2, g.z), e, 24, 13, 1.3); for (let j = 0; j < 10 * fx.q; j++) { const a = R() * 6.28, d = R() * 2; fx.one(e, g.x + Math.cos(a) * d, g.y + 1, g.z + Math.sin(a) * d, 0.95, Math.cos(a) * 3, 13 + R() * 13, Math.sin(a) * 3); } }));
     // pierres arrachées qui montent en tournant, puis retombent
     const S = Array.from({ length: 12 }, () => [R() * 6.28, Q * (0.25 + R() * 0.6), 0.22 + R() * 0.4, 3 + R() * 6, R() * 0.35]), q = new THREE.Quaternion(), E = new THREE.Euler(); G.cast.run((dt, a) => { const t = a.t; for (const s of S) { const u = clamp((t - s[4]) / 1.9, 0, 1), h = Math.sin(u * Math.PI) * s[3]; if (u <= 0 || u >= 1) continue; const w = s[0] + t * 1.7; fx.draw('rock', g.x + Math.cos(w) * s[1], g.y + h, g.z + Math.sin(w) * s[1], s[2] * Math.min(1, (1 - u) * 5), q.setFromEuler(E.set(t * 3 + s[0], t * 2, 0)), '#d8c4a8'); } return t < 2.3; });
   }
   // ---------- les six éléments : charge, naissance, tornade, final ----------
-  sixCharge(p) { const g = V(p.x, top(p.x, p.z), p.z); this.circle(g, 36, ELS, 5.4, 1.2); this.circle(this.G.player.pos, 6, ELS, 4.2); ELS.forEach((e, i) => this.G.later(0.15 + i * 0.5, () => { const a = i / 6 * 6.2832, q = V(g.x + Math.cos(a) * 25, 0, g.z + Math.sin(a) * 25); q.y = top(q.x, q.z); this.beam(q, 2.6, 95, [e], 4.6 - i * 0.5); this.shock(q, 12, [e], 0.9); this.signs(V(q.x, q.y + 5, q.z), [e], 0.1, 9, 8, 4.4 - i * 0.5); this.G.audio.big(e, 0.8); this.G.fx.burst(V(q.x, q.y + 1, q.z), e, 24, 12, 1.6); this.G.player.shake = Math.max(this.G.player.shake, 0.4); })); this.helix(g, ELS, 4.4, 25, 3, 48, 1.4, 1.6); }
+  /* n'est plus appelée au lancement : la cinématique (rites/six.js) s'en sert */
   sixBirth(p, dur) {
-    const G = this.G, c = () => p; this.flash(1); G.player.shake = 1; this.dome(p, 46, ELS, 1.4); this.beam(V(p.x, p.y, p.z), 9, 150, ELS, 2.4); ELS.forEach((e, i) => G.later(i * 0.12, () => this.shock(p, 30 + i * 7, [e], 1.3))); this.helix(c, ELS, dur, 11, 52, 64, 1.5, 3);
+    const G = this.G, c = () => p; this.flash(0.4); G.player.shake = 1; this.dome(p, 46, ELS, 1.4); this.beam(V(p.x, p.y, p.z), 4, 150, ELS, 1.4); ELS.forEach((e, i) => G.later(i * 0.12, () => this.shock(p, 30 + i * 7, [e], 1.3))); this.helix(c, ELS, dur, 11, 52, 64, 1.5, 3);
     // cercle dans le ciel, au-dessus de la tornade
     const a = this.add('decal', ELS, dur, (m, k, t) => { m.position.set(p.x, p.y + 34 + 28 * OUT(Math.min(1, t / 3)), p.z); m.u.f.value = OUT(Math.min(1, t / 2)); m.u.k.value = Math.min(1, dur - t); m.u.q.value = 0.8; }); if (a) { a.m.scale.set(84, 1, 84); const y = a.m.geometry.attributes.position; for (let i = 0; i < y.count; i++) y.setY(i, 0); y.needsUpdate = true; } G.audio.fuse(ELS, 1);
   }
@@ -83,7 +83,7 @@ export class Show {
   }
   update(dt) {
     for (let i = this.L.length - 1; i >= 0; i--) { const a = this.L[i]; a.t += dt; if (a.t >= a.dur) { a.m.busy = a.m.visible = false; this.L.splice(i, 1); } else a.f(a.m, a.t / a.dur, a.t); }
-    const D = this.dk; if (D && !this.G.cast.origin) { D.t += dt; this.G.sky.dark = D.v * Math.sin(Math.min(1, D.t / D.dur) * Math.PI); if (D.t >= D.dur) { this.dk = null; this.G.sky.dark = 0; } } this.charge(dt);
+    const D = this.dk; if (D && !this.G.cast.origin && !this.G.cine) { D.t += dt; this.G.sky.dark = D.v * Math.sin(Math.min(1, D.t / D.dur) * Math.PI); if (D.t >= D.dur) { this.dk = null; this.G.sky.dark = 0; } } this.charge(dt);
   }
   clear() { for (const a of this.L) a.m.busy = a.m.visible = false; this.L = []; this.dk = null; }
 }

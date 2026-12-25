@@ -41,12 +41,16 @@ export const SOLO = {
     hold: S('G2', 'G', 'Rayon gelant', 'cone', { range: 14, r: 1.3, k: 0.24 }, 'Gèle en continu.', 'Trace un chemin de glace sur l’eau.'),
     def: S('G3', 'G', 'Bouclier de glace', 'shield', { r: 2, dur: 5, absorb: 40, reflect: 1 }, 'Renvoie les tirs.', 'Givre le sol en se brisant.') },
 };
-// ---------- 6 déplacements ----------
+// ---------- 6 dragons : Maj + élément ----------
+/* dur : s de vol ; cd : recharge commune aux six, comptée au retour ; v : m/s ; haut : plafond au-dessus du sol ; touch : part d'un tir normal infligée en traversant, au plus toutes les 0,7 s par cible */
+export const DRAGON = { dur: 6, cd: 9, v: 25, haut: 45, touch: 1.2 };
 export const MOVES = {
-  F: { name: 'Propulsion', cd: 2, desc: 'Te propulse vers l’avant, même en l’air.' }, E: { name: 'Surf', cd: 3, desc: 'Une vague te porte, très vite sur l’eau.' },
-  T: { name: 'Pilier', cd: 4, desc: 'Une colonne de pierre te soulève.' }, V: { name: 'Grand bond', cd: 3, desc: 'Un bond, puis un vol plané (garde Espace).' },
-  O: { name: 'Éclair court', cd: 3, desc: 'Te téléporte vers le viseur.' }, G: { name: 'Glissade', cd: 3, desc: 'Une rampe de glace se forme devant toi.' },
+  F: { name: 'Dragon de feu', desc: 'Crache des flammes.' }, E: { name: 'Dragon des eaux', desc: 'Crache un torrent qui repousse.' },
+  T: { name: 'Dragon de pierre', desc: 'Crache un éboulis.' }, V: { name: 'Dragon du vent', desc: 'Le plus rapide. Crache une rafale qui repousse.' },
+  O: { name: 'Dragon de foudre', desc: 'Crache des éclairs qui paralysent.' }, G: { name: 'Dragon de glace', desc: 'Crache un souffle qui gèle.' },
 };
+/* souffle du dragon : même forme que les sorts maintenus */
+export const BREATH = Object.fromEntries(ELS.map((e) => [e, S(e + '4', e, 'Souffle', 'cone', { n: 1, range: 17, r: 2.8, k: 0.42, push: e === 'E' || e === 'V' ? 10 : 0, stun: e === 'O' ? 0.3 : 0, freeze: e === 'G' ? 0.4 : 0 })]));
 // ---------- 15 fusions de 2 ----------
 export const DUO = [
   S('FE', 'FE', 'Geyser de vapeur', 'geyser', { r: 4, dur: 2.5, lift: 13 }, 'Projette en l’air et brûle.', 'Nuage de vapeur, sol mouillé.'),
@@ -91,6 +95,12 @@ export const TRIO = [
 export const ORIGIN = S('ALL', 'FETVOG', 'Tornade originelle', 'origin', { r: 16, dur: 25, speed: 5, pull: 26 }, 'Une tornade des six éléments pendant 25 secondes.', 'Arrache arbres, rochers et monstres. Reste loin.');
 const MODS = { F: 'laisse des flammes', E: 'mouille et repousse', T: 'fait trembler le sol', V: 'se déplace et aspire', O: 'fait tomber des éclairs', G: 'gèle ce qui survit' };
 
+/* noms des 21 grandes fusions : le nom dépend des éléments, l'effet de départ de leur ordre */
+export const GRAND = {
+  FETV: 'Genèse', FETO: 'Enclume du Titan', FETG: 'Cœur du monde', FEVO: 'Colère du ciel', FEVG: 'Valse des saisons', FEOG: 'Nova blanche', FTVO: 'Forge des tempêtes', FTVG: 'Crépuscule des géants', FTOG: 'Pluie d’astres', FVOG: 'Phénix boréal',
+  ETVO: 'Fureur des abysses', ETVG: 'Ère glaciaire', ETOG: 'Couronne de quartz', EVOG: 'Léviathan céleste', TVOG: 'Monolithe d’orage',
+  FETVO: 'Fin des temps', FETVG: 'Berceau du monde', FETOG: 'Astre captif', FEVOG: 'Ciel effondré', FTVOG: 'Ragnarök', ETVOG: 'Hiver éternel',
+};
 export const canon = (els) => ELS.filter((e) => els.includes(e)).join('');
 const TABLE = new Map([...DUO, ...TRIO].map((s) => [canon(s.els), s]));
 /* sort obtenu avec les éléments appuyés dans l'ordre (sans doublon) */
@@ -101,7 +111,7 @@ export function resolve(order, mode = 'tap') {
   if (n < 4) return { ...TABLE.get(canon(els)), n };
   const base = TABLE.get(canon(els.slice(0, 3))), extra = els.slice(3), g = 1.4 ** extra.length;
   return { ...base, id: 'C' + els.join(''), base: base.id, els: els.join(''), n, r: base.r * g, extra,
-    name: 'Cataclysme : ' + base.name + ' + ' + extra.map((e) => EL[e].name).join(' + '), decor: extra.map((e) => EL[e].name + ' : ' + MODS[e]).join(' ; ') };
+    name: GRAND[canon(els)], sub: base.name + ' + ' + extra.map((e) => EL[e].name).join(' + '), decor: extra.map((e) => EL[e].name + ' : ' + MODS[e]).join(' ; ') };
 }
 export const ALL_SPELLS = [...ELS.flatMap((e) => Object.values(SOLO[e])), ...DUO, ...TRIO, ORIGIN];
 export const spellDamage = (sp, charge = 0, mastery = 1) => BASE_DMG * TIER[sp.n].pow * (sp.k || 1) * (1 + charge) * (1 + 0.06 * (mastery - 1));
@@ -111,7 +121,7 @@ export const spellDamage = (sp, charge = 0, mastery = 1) => BASE_DMG * TIER[sp.n
    Fusion : part au relâchement, clic gardé = charge. defense() = clic droit, dernier élément choisi.
    on.cast(spell, {charge}) ; on.hold(spell, dt) à chaque image d'un sort continu ; on.fail(raison) : mana, cd, vide, max */
 export class Caster {
-  constructor(on = {}) { this.on = on; this.els = []; this.t = 0; this.armed = false; this.mana = 100; this.max = 100; this.cd = this.cdDef = 0; this.cdN = [0, 0, 0, 0, 0, 0, 0]; this.moveCd = {}; this.charge = 0; this.holding = null; this.known = new Set(['F']); this.maxFuse = 6; }
+  constructor(on = {}) { this.on = on; this.els = []; this.t = 0; this.armed = false; this.mana = 100; this.max = 100; this.cd = this.cdDef = 0; this.cdN = [0, 0, 0, 0, 0, 0, 0]; this.fly = null; this.flyCd = 0; this.charge = 0; this.holding = null; this.known = new Set(['F']); this.maxFuse = 6; }
   gain(v) { this.mana = Math.min(this.max, this.mana + v); }
   release() { this.armed = false; this.charge = 0; if (this.holding) { this.holding = null; this.on.holdEnd && this.on.holdEnd(); } }
   press(el) {
@@ -122,11 +132,11 @@ export class Caster {
   /* choix fait à la roue : remplace la sélection */
   choose(els) { this.release(); this.els = els.filter((e) => this.known.has(e)).slice(0, this.maxFuse); }
   preview() { return this.els.length ? resolve(this.els) : null; }
-  trigger() { if (!this.els.length) { this.on.fail && this.on.fail('vide'); return; } this.armed = true; this.t = 0; this.charge = 0; if (this.els.length === 1) this.fire(); }
+  trigger() { if (this.fly) return; if (!this.els.length) { this.on.fail && this.on.fail('vide'); return; } this.armed = true; this.t = 0; this.charge = 0; if (this.els.length === 1) this.fire(); }
   /* held : le clic gauche est-il encore enfoncé ? */
   update(dt, held = false) {
     this.cd = Math.max(0, this.cd - dt); this.cdDef = Math.max(0, this.cdDef - dt); for (let i = 1; i < 7; i++) this.cdN[i] = Math.max(0, this.cdN[i] - dt);
-    for (const k in this.moveCd) this.moveCd[k] = Math.max(0, this.moveCd[k] - dt);
+    this.flyCd = Math.max(0, this.flyCd - dt); if (this.fly) { if ((this.fly.t -= dt) <= 0) this.land(); return; }
     if (this.holding) { if (held) this.on.hold && this.on.hold(resolve([this.holding], 'hold'), dt); else this.release(); return; }
     if (!this.armed) return;
     if (this.els.length === 1) { this.t += dt; if (!held) this.armed = false; else if (this.t > HOLD_AFTER) { this.holding = this.els[0]; this.on.holdStart && this.on.holdStart(resolve([this.holding], 'hold')); } return; }
@@ -138,8 +148,10 @@ export class Caster {
     if (n > 1 && (this.mana < t.mana || this.cdN[n] > 0)) { this.on.fail && this.on.fail(this.mana < t.mana ? 'mana' : 'cd', sp); sp = resolve([els[0]]); charge = 0; }
     if (sp.n === 1 && this.cd > 0) return null;
     if (sp.n > 1) { this.mana -= TIER[sp.n].mana; this.cdN[sp.n] = TIER[sp.n].cd; }
-    this.cd = TIER[1].cd; this.on.cast && this.on.cast(sp, { charge }); return sp;
+    this.cd = TIER[1].cd; this.on.cast && this.on.cast(sp, { charge, order: [...els] }); return sp;
   }
   defense() { const el = this.els.at(-1); if (!el) { this.on.fail && this.on.fail('vide'); return false; } if (this.cdDef > 0) return false; this.release(); this.cdDef = 0.8; this.on.cast && this.on.cast(resolve([el], 'def'), { charge: 0 }); return true; }
-  move(el) { if (!this.known.has(el) || this.moveCd[el] > 0) return false; this.moveCd[el] = MOVES[el].cd; this.on.move && this.on.move(el); return true; }
+  /* dragon : décolle ; land() rend la forme humaine et lance la recharge commune */
+  move(el) { if (!this.known.has(el) || this.fly || this.flyCd > 0) return false; this.release(); this.fly = { el, t: DRAGON.dur }; this.on.move && this.on.move(el); return true; }
+  land() { if (!this.fly) return; this.fly = null; this.flyCd = DRAGON.cd; this.on.land && this.on.land(); }
 }
